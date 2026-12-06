@@ -317,7 +317,8 @@ function htmlAgujeroAdmin() {
       ${opcion('agujero', 'Agujero')}${opcion('votacion', 'Votación')}${opcion('cerrada', 'Cerrada')}
     </select>
     <input class="dialog-box__input" type="text" maxlength="120" data-admin-agujero-pregunta value="${escaparApp(pregunta)}" aria-label="Pregunta">
-    <button class="dialog-box__btn" type="button" data-admin-agujero-guardar>GUARDAR LA FASE</button>`;
+    <button class="dialog-box__btn" type="button" data-admin-agujero-guardar>GUARDAR LA FASE</button>
+    <button class="dialog-box__btn dialog-box__btn--ghost" type="button" data-admin-agujero-prueba>PROBAR LA VOTACIÓN (NO CUENTA)</button>`;
 }
 
 // La guardada se pinta ya; la del servidor, una vez, al abrir el panel por primera vez
@@ -542,6 +543,7 @@ function initInstalarApp() {
     const paso = e.target.closest('[data-app-paso]');
     if (paso) { abrirAlarma(paso.dataset.appPaso); return; }
     const salidaAdmin = () => document.querySelector('[data-admin-salida]');
+    if (e.target.closest('[data-admin-agujero-prueba]')) { closeModal('sessionModal'); abrirAgujero(HASH_PRUEBA); return; }
     if (e.target.closest('[data-admin-agujero-guardar]')) { guardarAgujeroAdmin(document.querySelector('[data-salida-de="agujero"]')); return; }
     const temporada = e.target.closest('[data-admin-temporada]');
     if (temporada) { pedirConfirmarTemporada(temporada.dataset.adminTemporada, salidaAdmin()); return; }

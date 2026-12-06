@@ -11,6 +11,9 @@
      las condiciones y el voto o, si ya has votado, los resultados.
    Se entra por #agujero, con su entrada en el historial: la X y el botón atrás hacen lo
    mismo, y abren las notificaciones.
+   · Modo prueba, solo para el admin: #agujero-prueba (o el botón del panel) abre la votación
+     entera, pero el voto no sale del móvil: se simula, con resultados inventados. Nada se
+     guarda ni se envía, ni cambia nada para los demás.
 ═══════════════════════════════════════════════ */
 
 const AGUJERO_KEY = 'SL_AGUJERO';
@@ -30,6 +33,18 @@ let agujeroCerradoAqui = false;  // lo ha cerrado en esta apertura de la app: no
 let agujeroAbiertoSolo = false;  // lo ha abierto la app por la fase guardada (que puede ser vieja)
 let agujeroTrasSalir = null;     // lo que queda por hacer cuando el historial haya vuelto atrás
 let modulosAgujero = null;
+let agujeroPrueba = false;       // el modo prueba del admin: nada se envía
+let pruebaVoto = null;           // el voto simulado del modo prueba
+
+const HASH_PRUEBA = '#agujero-prueba';
+const esHashAgujero = h => h === '#agujero' || h === HASH_PRUEBA;
+// Números inventados para el modo prueba, con el voto simulado sumado
+const recuentoPrueba = () => ({
+  si: 9 + (pruebaVoto === true ? 1 : 0),
+  no: 4 + (pruebaVoto === false ? 1 : 0),
+  votantes: 13 + (pruebaVoto === null ? 0 : 1),
+  total: 18,
+});
 
 function guardarAgujero() {
   try { localStorage.setItem(AGUJERO_KEY, JSON.stringify(agujeroAjuste)); } catch { /* la próxima vez, del servidor */ }
@@ -61,6 +76,7 @@ async function pedirAjusteAgujero(ms = 4000) {
 
 // Tu voto y el recuento anónimo (que el servidor solo da si ya has votado o con la votación cerrada)
 async function leerEstadoAgujero() {
+  if (agujeroPrueba) return { voto: pruebaVoto, recuento: pruebaVoto === null ? null : recuentoPrueba() };
   const r = await postScript({ action: 'agujeroEstado', codigo: getSessionCode() || '' });
   agujeroVoto = getSessionPlayer() && typeof r.voto === 'boolean' ? r.voto : null;
   agujeroAjuste.recuento = r.recuento ?? null;
@@ -70,6 +86,12 @@ async function leerEstadoAgujero() {
 
 // El voto, una sola vez. El servidor también lo comprueba: si ya había uno, error con yaVotado
 async function votarAgujero(si) {
+  if (agujeroPrueba) {
+    if (pruebaVoto !== null) throw Object.assign(new Error('Ya has votado. Tu voto es definitivo.'), { yaVotado: true });
+    await new Promise(r => setTimeout(r, 600));   // como si fuera al servidor, sin ir
+    pruebaVoto = si;
+    return { voto: si, recuento: recuentoPrueba() };
+  }
   try {
     const r = await postScript({ action: 'votarAgujero', codigo: getSessionCode(), voto: si });
     agujeroVoto = r.voto;
@@ -82,13 +104,14 @@ async function votarAgujero(si) {
 }
 
 function opcionesAgujero(votacion) {
-  const { fase, pregunta, recuento } = agujeroAjuste;
+  const { pregunta, recuento } = agujeroAjuste;
+  const fase = agujeroPrueba ? 'votacion' : agujeroAjuste.fase;
   const t = temporadaAgujero();
   return {
     fase,
-    pregunta: escaparApp(pregunta),
+    pregunta: escaparApp(agujeroPrueba ? '¿Temporada 2?' : pregunta),
     sesion: !!getSessionPlayer(),
-    votado: agujeroVoto !== null,
+    votado: (agujeroPrueba ? pruebaVoto : agujeroVoto) !== null,
     resultadoHtml: fase === 'cerrada' && recuento ? votacion.htmlResultados(recuento, { final: true }) : '',
     beta: !!t && puedeAbrirTemporada(t),
     onLogin: () => openSessionModal(),
@@ -115,8 +138,8 @@ async function actualizarAgujero() {
   if (!agujeroPedido) return;
   if (!temporadaAgujero()) { cerrarAgujero(); return; }   // ya ha empezado
   // Abierto por una fase guardada que ya no es la de votar
-  if (agujeroAbiertoSolo && agujeroAjuste.fase !== 'votacion') { agujeroAbiertoSolo = false; salirDelAgujero(); return; }
-  if (agujeroAjuste.fase !== 'agujero') {
+  if (agujeroAbiertoSolo && !agujeroPrueba && agujeroAjuste.fase !== 'votacion') { agujeroAbiertoSolo = false; salirDelAgujero(); return; }
+  if (agujeroPrueba || agujeroAjuste.fase !== 'agujero') {
     try { await leerEstadoAgujero(); } catch (e) { console.warn('[agujero] No se ha podido leer el estado:', e.message); }
   }
   if (!agujeroPedido || !agujeroVista || agujeroVista.flujo || agujeroEntrando) return;
@@ -138,8 +161,8 @@ async function entrarEnVotacion() {
     agujeroVista.capa.insertBefore(flujoRaiz, agujeroVista.capa.querySelector('.agujero-cerrar'));
     agujeroVista.flujoRaiz = flujoRaiz;
     agujeroVista.flujo = m.votacion.montarVotacion(flujoRaiz, {
-      voto: agujeroVoto,
-      recuento: agujeroAjuste.recuento,
+      voto: agujeroPrueba ? pruebaVoto : agujeroVoto,
+      recuento: agujeroPrueba ? (pruebaVoto === null ? null : recuentoPrueba()) : agujeroAjuste.recuento,
       onVotar: votarAgujero,
       leerEstado: leerEstadoAgujero,
     });
@@ -154,15 +177,19 @@ async function entrarEnVotacion() {
 
 function mostrarAgujero() {
   if (!temporadaAgujero()) {
-    if (location.hash === '#agujero') history.replaceState(history.state, '', `#${STATE.activeTab}`);
+    if (esHashAgujero(location.hash)) history.replaceState(history.state, '', `#${STATE.activeTab}`);
     return;
   }
   agujeroPedido = true;
   if (agujeroVista) return;
+  // El modo prueba, solo para el admin; para los demás, #agujero-prueba es el agujero de siempre
+  agujeroPrueba = location.hash === HASH_PRUEBA && esAdminLiga();
+  pruebaVoto = null;
   const capa = document.createElement('div');
   capa.className = 'agujero-capa';
   capa.innerHTML = `<div class="agujero-raiz"></div>
-    <button class="agujero-cerrar" type="button" aria-label="Cerrar">${icono('cerrar')}</button>`;
+    <button class="agujero-cerrar" type="button" aria-label="Cerrar">${icono('cerrar')}</button>
+    ${agujeroPrueba ? '<div class="agujero-modo-prueba">Modo prueba · no cuenta</div>' : ''}`;
   document.body.appendChild(capa);
   capa.querySelector('.agujero-cerrar').addEventListener('click', salirDelAgujero);
   agujeroVista = { capa, raiz: capa.querySelector('.agujero-raiz'), control: null, firma: '', flujo: null, flujoRaiz: null };
@@ -179,19 +206,21 @@ function cerrarAgujero() {
   agujeroVista?.control?.destruir();
   agujeroVista?.capa.remove();
   agujeroVista = null;
-  if (location.hash === '#agujero') history.replaceState(history.state, '', `#${STATE.activeTab}`);
+  agujeroPrueba = false;
+  pruebaVoto = null;
+  if (esHashAgujero(location.hash)) history.replaceState(history.state, '', `#${STATE.activeTab}`);
 }
 
 // La X: fuera del agujero, a la app normal en la temporada en curso
 function salirDelAgujero() {
   const aLaEnCurso = () => { if (STATE.season !== temporadaEnCursoId) switchSeason(temporadaEnCursoId, { elegida: false }); };
-  if (location.hash === '#agujero') volverDelAgujero(aLaEnCurso);
+  if (esHashAgujero(location.hash)) volverDelAgujero(aLaEnCurso);
   else { cerrarAgujero(); aLaEnCurso(); }   // el historial ya no está en el agujero
 }
 
 // Desde el selector o al abrir la app: con entrada en el historial, para que el botón atrás lo cierre
-function abrirAgujero() {
-  if (location.hash !== '#agujero') history.pushState(history.state, '', '#agujero');
+function abrirAgujero(hash = '#agujero') {
+  if (location.hash !== hash) history.pushState(history.state, '', hash);
   mostrarAgujero();
 }
 
@@ -203,7 +232,7 @@ function volverDelAgujero(despues = null) {
 
 // popstate y hashchange: con cualquiera de los dos (la app puede haber cambiado el hash del agujero)
 function alCambiarHistorial() {
-  if (location.hash === '#agujero') { if (!agujeroPedido) mostrarAgujero(); return; }
+  if (esHashAgujero(location.hash)) { if (!agujeroPedido) mostrarAgujero(); return; }
   if (!agujeroPedido) return;
   const despues = agujeroTrasSalir;
   agujeroTrasSalir = null;
@@ -233,9 +262,10 @@ function initAgujero() {
     actualizarAgujero();
   });
   // Abierta directamente en el agujero (una notificación): debajo, la app, para poder volver
-  if (location.hash === '#agujero') {
+  if (esHashAgujero(location.hash)) {
+    const hash = location.hash;
     history.replaceState(history.state, '', `#${STATE.activeTab}`);
-    abrirAgujero();
+    abrirAgujero(hash);
   } else {
     abrirSiVotacion(true);
   }
