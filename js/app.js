@@ -757,6 +757,8 @@ async function init() {
   STATE.activeTab = tabPorDefecto();
   const guardados = restaurarDatos();
   aplicarOrdenTabs();
+  // Con la votación del agujero abierta, es lo primero que se ve: antes de esperar a los datos
+  initAgujero();
   // «sl:cargada»: la Shits League ya tiene sus datos frescos. Entonces (y no antes) se registra
   // el service worker (version.js), que descarga la app en segundo plano
   const cargada = () => document.dispatchEvent(new Event('sl:cargada'));
@@ -806,7 +808,6 @@ async function init() {
   actualizarRefrescoVotaciones();
   initPush();
   initInstalarApp();
-  initAgujero();
   // Recargada para aplicar una versión nueva al pulsar JUGAR: se entra en Rush sola
   if (typeof rushTrasRecarga === 'function') rushTrasRecarga();
 }

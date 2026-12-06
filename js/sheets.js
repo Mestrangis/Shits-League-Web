@@ -153,7 +153,7 @@ async function postScript(datos) {
   }
   const r = await res.json().catch(() => null);
   if (!r) throw new Error('No se ha podido confirmar el voto. Inténtalo otra vez.');
-  if (!r.ok) throw Object.assign(new Error(r.error || 'No se ha podido guardar el voto.'), { delServidor: true });
+  if (!r.ok) throw Object.assign(new Error(r.error || 'No se ha podido guardar el voto.'), { delServidor: true, respuesta: r });
   return r;
 }
 

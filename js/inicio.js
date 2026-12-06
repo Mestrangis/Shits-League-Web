@@ -338,6 +338,39 @@ document.addEventListener('click', async e => {
   else avisoApp('Actualizando la app. Inténtalo en un momento.');
 });
 
+/* ── Vídeo destacado (ajustes.js → videoDestacado) ───────────────────────── */
+// Como un resumen: la portada en la mejor calidad y YouTube solo después de tocar
+let destacadoSonando = false;
+function htmlDestacado(v, id) {
+  if (destacadoSonando) {
+    return `<iframe class="vid__marco" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1"
+      title="${escaparApp(v.titulo)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  }
+  const calidad = calidadPortada.get(id) ?? 0;
+  return `<button class="vid__portada" type="button" data-destacado-play aria-label="Reproducir: ${escaparApp(v.titulo)}">
+    ${imgDiferida(urlPortada(id, calidad), 1280, `data-yt="${id}" data-calidad="${calidad}"`)}
+    <span class="boton-play boton-play--grande" aria-hidden="true">${ICONO_PLAY}</span>
+    <span class="vid__titulo">${escaparApp(v.titulo)}</span>
+  </button>`;
+}
+function renderVideoDestacado() {
+  const v = AJUSTES_LIGA.videoDestacado;
+  const id = v && ytId(v.url);
+  if (!id) return '';
+  return `<section class="inicio-block inicio-destacado">
+    <div class="vid__reproductor" data-destacado>${htmlDestacado(v, id)}</div>
+  </section>`;
+}
+function ponerDestacado(panel, sonar) {
+  destacadoSonando = sonar;
+  const caja = panel.querySelector('[data-destacado]');
+  const v = AJUSTES_LIGA.videoDestacado;
+  if (!caja || !v) return;
+  caja.innerHTML = htmlDestacado(v, ytId(v.url));
+  vigilarImagenes(panel);
+  htmlInicio = renderInicio(STATE.proximosPartidos);   // lo que hay en pantalla: un refresco sin cambios no lo corta
+}
+
 /* ── Extras ──────────────────────────────────────────────────────────────── */
 function renderExtras() {
   const { spotify, acta, reglamento } = ENLACES_LIGA;
@@ -348,7 +381,7 @@ function renderExtras() {
 }
 
 function renderInicio(proximos) {
-  return [renderTarjetaWrapped(), renderProximoPartido(proximos), renderResumenes(), renderNumeros(), renderLideres(), renderTuTemporada(), renderExtras()].join('');
+  return [renderTarjetaWrapped(), renderVideoDestacado(), renderProximoPartido(proximos), renderResumenes(), renderNumeros(), renderLideres(), renderTuTemporada(), renderExtras()].join('');
 }
 
 /* ── Carrusel de líderes (móvil) ─────────────────────────────────────────── */
@@ -389,11 +422,12 @@ function entrarEnInicio() {
 function salirDeInicio() {
   carrusel.enInicio = false;
   clearInterval(carrusel.timer);
+  const panel = document.getElementById('panel-inicio');
   if (videoSonando) {
     videoSonando = false;
-    const panel = document.getElementById('panel-inicio');
     if (panel.querySelector('[data-vid-reproductor]')) ponerVideo(panel, videoElegido);
   }
+  if (destacadoSonando) ponerDestacado(panel, false);
 }
 
 function bindInicio(panel) {
@@ -405,6 +439,7 @@ function bindInicio(panel) {
     const jugador = e.target.closest('[data-jugador]');
     if (jugador) { openModalJugador(jugador.dataset.jugador); return; }
     if (e.target.closest('[data-vid-play]')) { ponerVideo(panel, videoElegido, { sonar: true }); return; }
+    if (e.target.closest('[data-destacado-play]')) { ponerDestacado(panel, true); return; }
     const item = e.target.closest('[data-video]');
     if (item) { ponerVideo(panel, item.dataset.video); return; }
     const sonar = e.target.closest('[data-video-sonar]');

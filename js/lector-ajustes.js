@@ -9,7 +9,7 @@
 
 const AJUSTES_POR_DEFECTO = {
   temporadas: [
-    { id: '26-27', nombre: 'Temporada 26/27', jornadas: null, hoja: '1UW3JRsjC8DHPsMwz9LjyRrqPo2SVTBUtiLkpL8LqCIg', rush: true, puntuacion: null },
+    { id: '26-27', nombre: '???', jornadas: null, hoja: '1UW3JRsjC8DHPsMwz9LjyRrqPo2SVTBUtiLkpL8LqCIg', rush: true, puntuacion: null },
     { id: '24-26', nombre: 'Temporada 24/26', jornadas: 16, hoja: '1EHGrFt2Y3QDCOdSV3fVgWvspzXYcir4SmDxOezdSLRY',
       puntuacion: { victoria: 3, empate: 1, derrota: 0, capitanVictoria: 7, capitanEmpate: 4, capitanDerrota: 2 } },
     { id: '23-24', nombre: 'Temporada 23/24', imagenes: [
@@ -50,6 +50,7 @@ const AJUSTES_POR_DEFECTO = {
     sinEmpezar: 'La temporada aún no ha empezado',
   },
   inicio: { tusPartidosALaVista: 5, segundosCarrusel: 5 },
+  videoDestacado: null,
   calendario: '38a5afd4c120a661ffbf3e4392af235b395891931485fb16ebca3e152524e5c0@group.calendar.google.com',
   admins: ['Marcos'],
 };
@@ -162,6 +163,12 @@ function leerAjustes(escritos, defecto, avisar) {
     if (calendario !== undefined) avisar('calendario: tiene que ser el ID entre comillas. Uso el de por defecto');
     calendario = defecto.calendario;
   }
+  // El vídeo destacado: { titulo, url } o null (sin tarjeta)
+  let video = escritos.videoDestacado === undefined ? defecto.videoDestacado : escritos.videoDestacado;
+  if (video !== null && !(esObjeto(video) && esTexto(video.titulo) && esTexto(video.url))) {
+    avisar('videoDestacado: tiene que ser { titulo: \'…\', url: \'…\' } o null. No sale');
+    video = null;
+  }
   let admins = escritos.admins;
   if (!Array.isArray(admins) || !admins.every(esTexto)) {
     if (admins !== undefined) avisar('admins: tiene que ser una lista de nombres. Uso la de por defecto');
@@ -175,6 +182,7 @@ function leerAjustes(escritos, defecto, avisar) {
     usuarios: lista('usuarios', usuario, 'huella'),
     textos: grupo('textos', esTexto, 'está vacío'),
     inicio: grupo('inicio', v => noNegativo(v) && v >= 1, 'tiene que ser un número, 1 o más'),
+    videoDestacado: video && { titulo: video.titulo.trim(), url: video.url.trim() },
     calendario: calendario.trim(),
   };
 }

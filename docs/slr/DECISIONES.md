@@ -2471,6 +2471,15 @@ Con `rendimiento-liga.mjs` (412×915, CPU ×4, «4G lenta», 3 pasadas), la vers
 - **`herramientas/precarga.mjs` incluye `ajustes.js`:** así entra en `version.json`, y cambiarlo es una versión nueva que llega sola a los móviles. No hace falta subir `CACHE_NAME`.
 - **Las temporadas nuevas también van en `HOJAS` de `apps-script/votos.gs`:** el script no puede leer `ajustes.js`.
 
+## Shits League: la votación de la Temporada 2
+
+- **Con la fase «votacion», el agujero es lo primero que se ve al abrir la app** (y al volver a ella tras 30 minutos fuera), para todos. Lo abre `initAgujero` antes de esperar a los datos, con su entrada `#agujero` en el historial: la X y el botón atrás lo cierran y dejan la app en la temporada en curso. Si lo cierras, en esa apertura no vuelve a salir solo; desde «???» del selector se vuelve a entrar.
+- **El voto es definitivo y lo garantiza el Apps Script** (`votarAgujero`): con el bloqueo del script, el primero que llega se queda y el siguiente responde `yaVotado`. La app, si recibe eso, enseña los resultados con el voto que ya había.
+- **El recuento es anónimo para todos** (`agujeroEstado`: `{ si, no, votantes, total }`), y solo para quien ya ha votado o con la votación cerrada. `total` son las 18 cuentas que pueden iniciar sesión. Los nombres solo los ve el admin en el panel (`agujeroRecuento`).
+- **La lógica y las animaciones, aparte:** `js/votacion-t2.js` (condiciones, decisión, confirmación, resultados), `js/votacion-t2-animaciones.js` (lo que se mueve: entrar, cada pantalla, tras votar) y `css/votacion-t2.css`. `js/agujero.js` gana `entrar()`, con la cámara metiéndose en el agujero.
+- **El vídeo de la propuesta va en `ajustes.js` (`videoDestacado`),** no en la hoja ni entre los resúmenes: sale en Inicio debajo del Wrapped, y con `null` se quita.
+- **Probado de punta a punta en `tests/slr/banco/votacion-t2.mjs`,** con el `votos.gs` de verdad en `gas-falso.mjs` y un Supabase de mentira. Las reglas del servidor, en `tests/slr/agujero-gs.test.mjs`.
+
 ## Shits League: el agujero de la temporada «???»
 
 - **Es una capa encima de la app, no una temporada que se carga** (`js/agujero-app.js`): quien no es beta sigue en su temporada debajo, y al salir todo sigue igual. Solo existe mientras la 26/27 es la próxima: tras el pistoletazo, desaparece. Se entra por `#agujero`, por el botón atrás y las notificaciones; una flecha arriba a la izquierda hace lo mismo que el botón atrás, que en iPhone instalada no existe.

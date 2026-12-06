@@ -352,7 +352,9 @@ function notificacionPrueba(admin) {
 /* ── La votación del agujero (temporada «???») ───────────────────────────────────────── */
 // La cuenta sale del código, no de un nombre que venga en el mensaje: así es un voto por cuenta y
 // nadie lee el de otro. Los votos, en las propiedades del script y no en una pestaña: las hojas se
-// pueden leer con la clave pública, y hasta el cierre solo el admin debe verlos. Al cierre, con nombres.
+// pueden leer con la clave pública. Los nombres solo los ve el admin (agujeroRecuento); los demás,
+// el recuento anónimo, y solo si ya han votado o con la votación cerrada.
+// El voto es definitivo: el primero que llega se queda, y con el bloqueo no se pueden colar dos a la vez.
 const HUELLAS_JUGADORES = {
   '52e617dd6d2f75cb3bd76ca2eced4c582d83b6198ceb13a2ba6f6239164e51d2': 'Marcos',
   '6ad5b293d45a59fb605bb5555c2f1abb80463cacd7046dee9fbd161fa0c3eb9e': 'Alberto',
@@ -401,25 +403,38 @@ function recuentoAgujero() {
   };
 }
 
+// Sin nombres: cuántos SÍ, cuántos NO, cuántos han votado y de cuántas cuentas
+function recuentoAnonimo() {
+  const { si, no } = recuentoAgujero();
+  return { si: si.length, no: no.length, votantes: si.length + no.length, total: TODOS_LOS_JUGADORES.length };
+}
+
 function votarAgujero(body) {
   const jugador = HUELLAS_JUGADORES[huellaDe(body)];
   if (!jugador) return { ok: false, error: 'Inicia sesión para votar' };
   if (typeof body.voto !== 'boolean') return { ok: false, error: 'Voto inválido' };
   if (ajusteAgujero()?.fase !== 'votacion') return { ok: false, error: 'La votación no está abierta' };
-  PropertiesService.getScriptProperties().setProperty(PREFIJO_VOTO_AGUJERO + jugador, body.voto ? 'si' : 'no');
-  return { ok: true };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const clave = PREFIJO_VOTO_AGUJERO + jugador;
+    if (props.getProperty(clave) !== null) return { ok: false, yaVotado: true, error: 'Ya has votado. Tu voto es definitivo.' };
+    props.setProperty(clave, body.voto ? 'si' : 'no');
+    return { ok: true, voto: body.voto, recuento: recuentoAnonimo() };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
-// Tu voto, y el recuento solo con la votación cerrada
+// Tu voto y la fase. El recuento (anónimo), solo si ya has votado o con la votación cerrada
 function agujeroEstado(body) {
   const jugador = HUELLAS_JUGADORES[huellaDe(body)];
   const guardado = jugador ? PropertiesService.getScriptProperties().getProperty(PREFIJO_VOTO_AGUJERO + jugador) : null;
-  const { si, no } = recuentoAgujero();
-  return {
-    ok: true,
-    voto: guardado === null ? null : guardado === 'si',
-    resultado: ajusteAgujero()?.fase === 'cerrada' ? { si, no } : null,
-  };
+  const voto = guardado === null ? null : guardado === 'si';
+  const fase = ajusteAgujero()?.fase || null;
+  const ver = fase === 'cerrada' || (fase === 'votacion' && voto !== null);
+  return { ok: true, fase, voto, recuento: ver ? recuentoAnonimo() : null };
 }
 
 // Al abrir la votación, desde el panel. Si no se puede, lo envía la siguiente pasada (calcularAvisos)

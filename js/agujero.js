@@ -1,6 +1,10 @@
 // Agujero negro de la temporada «???».
-// montarAgujero(contenedor, {fase:'agujero'|'votacion'|'cerrada', pregunta, onVoto(si), voto, sesion, onLogin, beta, onEntrar, resultado:{si:[nombres],no:[nombres]}})
-// Devuelve {destruir()}. Todo procedural: canvas 2D + Web Audio (sin archivos).
+// montarAgujero(contenedor, {fase:'agujero'|'votacion'|'cerrada', pregunta, sesion, votado, onLogin, onPasar,
+//   beta, onEntrar, resultadoHtml})
+//   votacion: sin sesión, «Iniciar sesión» (onLogin); con sesión, «Entrar» (onPasar).
+//   resultadoHtml: el resultado ya pintado (votacion-t2.js → htmlResultados), en el sitio de la votación.
+// Devuelve {entrar(), destruir()}. entrar(): la cámara se mete en el agujero, que crece hasta llenar la
+// pantalla de negro; la promesa se cumple al acabar. Todo procedural: canvas 2D + Web Audio (sin archivos).
 export function montarAgujero(raiz, op = {}) {
   const VERDE = [31, 224, 101];
   raiz.innerHTML = '';
@@ -29,8 +33,8 @@ export function montarAgujero(raiz, op = {}) {
     W = raiz.clientWidth; H = raiz.clientHeight;
     cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    R = Math.min(W, H) * (op.fase === 'votacion' || op.resultado ? .13 : .17);
-    cx = W / 2; cy = H * (op.fase === 'votacion' || op.resultado ? .33 : .46);
+    R = Math.min(W, H) * (op.fase === 'votacion' || op.resultadoHtml ? .13 : .17);
+    cx = W / 2; cy = H * (op.fase === 'votacion' || op.resultadoHtml ? .33 : .46);
   }
   medir();
   const ro = new ResizeObserver(medir); ro.observe(raiz);
@@ -40,13 +44,22 @@ export function montarAgujero(raiz, op = {}) {
     return [cx + Math.cos(p.a) * rr, cy + Math.sin(p.a) * rr * TILT + p.z * R];
   }
 
+  // La entrada: el radio crece (cada vez más rápido) hasta tapar toda la pantalla
+  let entrada = null;   // { t0, dur, fin, hecho }
+  function crecer(now) {
+    if (!entrada) return 1;
+    const p = Math.min(1, (now - entrada.t0) / entrada.dur);
+    if (p >= 1 && !entrada.hecho) { entrada.hecho = true; entrada.fin(); }
+    return 1 + Math.pow(p, 3) * (Math.hypot(W, H) * 1.3 / R);
+  }
+
   function frame(now) {
     if (!vivo) return;
     const t = (now - t0) / 1000;
     const dt = 1 / 60;
     pulso *= .94;
     const respira = 1 + Math.sin(t * .7) * .015 + pulso * .08;
-    const RR = R * respira;
+    const RR = R * respira * crecer(now);
 
     // fondo con estela (deja rastro suave)
     c.globalCompositeOperation = 'source-over';
@@ -138,6 +151,8 @@ export function montarAgujero(raiz, op = {}) {
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
 
+    // Dentro: todo negro, y ya no hace falta seguir dibujando
+    if (entrada?.hecho) { c.fillStyle = '#030504'; c.fillRect(0, 0, W, H); return; }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
@@ -178,42 +193,39 @@ export function montarAgujero(raiz, op = {}) {
   document.addEventListener('visibilitychange', visib);
 
   // ---------- interfaz ----------
+  const votacion = op.fase === 'votacion';
   ui.innerHTML = `
     <div class="ag-marca">???</div>
-    ${op.fase === 'votacion' ? `<div class="ag-voto">
-        <div class="ag-preg">${op.pregunta || '¿Quieres temporada 26/27?'}</div>
-        <div class="ag-botones"></div>
-        <div class="ag-nota"></div>
+    ${votacion ? `<div class="ag-voto">
+        <div class="ag-preg">${op.pregunta || '¿Temporada 2?'}</div>
+        <div class="ag-botones"><button class="ag-si" type="button" data-ag-accion>${op.sesion ? 'Entrar' : 'Iniciar sesión'}</button></div>
+        <div class="ag-nota">${!op.sesion ? 'Si no tienes el código, pídeselo al Dictador (Marcos)' : op.votado ? 'Ya has votado. Entra para ver los resultados.' : ''}</div>
       </div>` : ''}
-    ${op.resultado ? htmlResultado(op.resultado) : ''}
+    ${op.resultadoHtml ? `<div class="ag-voto ag-resultado${op.beta ? ' con-beta' : ''}">${op.resultadoHtml}</div>` : ''}
     <div class="ag-pista">Toca el vacío</div>
-    ${op.beta ? '<button class="ag-beta">Entrar a la temporada</button>' : ''}`;
-  function htmlResultado({ si, no }) {
-    const lado = (titulo, clase, nombres) => `<div class="ag-lado ${clase}"><b>${titulo}</b><span>${nombres.join(', ') || '—'}</span></div>`;
-    return `<div class="ag-voto ag-resultado${op.beta ? ' con-beta' : ''}">
-        <div class="ag-preg">SÍ ${si.length} – NO ${no.length}</div>
-        <div class="ag-nota">${si.length === no.length ? 'Empate' : `Gana el ${si.length > no.length ? 'SÍ' : 'NO'}`}</div>
-        <div class="ag-lados">${lado('SÍ', 'ag-lado-si', si)}${lado('NO', 'ag-lado-no', no)}</div>
-      </div>`;
-  }
+    ${op.beta && !votacion ? '<button class="ag-beta">Entrar a la temporada</button>' : ''}`;
   const pista = ui.querySelector('.ag-pista');
-  if (op.beta) ui.querySelector('.ag-beta').onclick = () => op.onEntrar && op.onEntrar();
-  if (op.fase === 'votacion') pintarVoto(op.voto);
-  function pintarVoto(voto) {
-    const b = ui.querySelector('.ag-botones'), nota = ui.querySelector('.ag-nota');
-    if (!op.sesion) {
-      b.innerHTML = '<button class="ag-si">Inicia sesión para votar</button>';
-      b.firstChild.onclick = () => op.onLogin && op.onLogin(); nota.textContent = ''; return;
-    }
-    b.innerHTML = `<button class="ag-si ${voto === true ? 'elegido' : ''}">SÍ</button><button class="ag-no ${voto === false ? 'elegido' : ''}">NO</button>`;
-    nota.textContent = voto == null ? 'El resultado se verá al cerrar la votación, con lo que votó cada uno.' : `Has votado ${voto ? 'SÍ' : 'NO'}. Puedes cambiarlo hasta que se cierre.`;
-    const [si, no] = b.children;
-    si.onclick = () => { golpe(); op.onVoto && op.onVoto(true); pintarVoto(true); };
-    no.onclick = () => { golpe(); op.onVoto && op.onVoto(false); pintarVoto(false); };
+  if (op.beta && !votacion) ui.querySelector('.ag-beta').onclick = () => op.onEntrar && op.onEntrar();
+  const accion = ui.querySelector('[data-ag-accion]');
+  if (accion) accion.onclick = () => (op.sesion ? op.onPasar && op.onPasar() : op.onLogin && op.onLogin());
+
+  function entrar() {
+    if (entrada) return entrada.promesa;
+    sonido(); golpe();
+    pista.classList.add('fuera');
+    ui.inert = true;
+    ui.style.transition = 'opacity .35s';
+    ui.style.opacity = '0';
+    const dur = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 1200;
+    let fin;
+    const promesa = new Promise(r => { fin = r; });
+    entrada = { t0: performance.now(), dur, fin, promesa, hecho: false };
+    setTimeout(fin, dur + 800);   // si la pestaña se esconde a mitad, no se queda a medias
+    return promesa;
   }
 
   return {
-    votado: pintarVoto,
-    destruir() { vivo = false; cancelAnimationFrame(raf); ro.disconnect(); raiz.removeEventListener('pointerdown', alTocar); document.removeEventListener('visibilitychange', visib); ctx && ctx.close(); raiz.innerHTML = ''; raiz.classList.remove('ag'); }
+    entrar,
+    destruir() { entrada?.fin(); vivo = false; cancelAnimationFrame(raf); ro.disconnect(); raiz.removeEventListener('pointerdown', alTocar); document.removeEventListener('visibilitychange', visib); ctx && ctx.close(); raiz.innerHTML = ''; raiz.classList.remove('ag'); }
   };
 }

@@ -130,7 +130,9 @@ async function abrir(navegador, { ancho = 412, alto = 800, movil = true, sesion 
   }, [sesion, acceso]);
   await ctx.route('http://localhost:3000/ajustes.js*', async r => {
     const res = await r.fetch();
-    r.fulfill({ response: res, body: (await res.text()).replace(/hoja: '1UW[^']*'/, `hoja: '${H2627}'`) });
+    r.fulfill({ response: res, body: (await res.text()).replace(/hoja: '1UW[^']*'/, `hoja: '${H2627}'`)
+      // Sin el vídeo destacado: aquí se prueban los resúmenes (el destacado, en votacion-t2.mjs)
+      .replace(/videoDestacado:\s*\{[^}]*\}/, 'videoDestacado: null') });
   });
   await ctx.route('**/sheets.googleapis.com/**', r => {
     const [, id, h] = decodeURIComponent(new URL(r.request().url()).pathname).match(/spreadsheets\/([^/]+)\/values\/(.+)$/);
@@ -230,7 +232,7 @@ try {
       check(await page.$eval('.pagina--inicio', p => getComputedStyle(p).scrollbarWidth) === 'none', 'sin barra de scroll');
       check(await sinScroll(page), 'sin scroll lateral');
       const orden = await page.$$eval('#panel-inicio > section, #panel-inicio > nav', s => s.map(x => x.className.match(/inicio-(?!block)\w+|extras/)[0]).join());
-      check(orden === 'inicio-proximo,inicio-videos,inicio-numeros,inicio-lideres,inicio-tuya,extras', 'en el orden pedido', orden);
+      check(orden === 'inicio-wrapped,inicio-proximo,inicio-videos,inicio-numeros,inicio-lideres,inicio-tuya,extras', 'en el orden pedido (Marcos tiene Wrapped)', orden);
       check(await page.$('#countdown .countdown__num') !== null, 'próximo partido, con su cuenta atrás');
 
       /* Resúmenes */

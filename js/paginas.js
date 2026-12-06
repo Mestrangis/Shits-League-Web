@@ -338,7 +338,7 @@ function initDeslizamiento() {
 // pestaña, nada): las flechas y compañía mueven siempre la página que se ve
 function initTeclado() {
   document.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || estaEnRush() || document.querySelector('.modal.open')) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || estaEnRush() || document.querySelector('.modal.open, .agujero-capa')) return;
     if (e.target.closest?.('input, textarea, select, [contenteditable], iframe')) return;
     const pagina = paginaDe(STATE.activeTab);
     if (!pagina || document.body.classList.contains('archivo')) return;

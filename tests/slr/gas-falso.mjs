@@ -49,7 +49,7 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
   };
   };
   const libro = libroDe(principal);
-  const estado = { enCurso, eventos, sinCalendario, fallar: false, propiedades: { ONESIGNAL_API_KEY: 'clave-de-prueba' } };
+  const estado = { enCurso, eventos, sinCalendario, fallar: false, agujero: null, propiedades: { ONESIGNAL_API_KEY: 'clave-de-prueba' } };
   const envios = [];
   const contexto = vm.createContext({
     SpreadsheetApp: { openById: id => (otra && id === otra.id ? libroDe(otra.hojas) : libro) },
@@ -91,6 +91,7 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
         envios.push(cuerpo);
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: `n${envios.length}` }) };
       }
+      if (url.includes('clave=eq.agujero')) return { getResponseCode: () => 200, getContentText: () => JSON.stringify(estado.agujero ? [{ valor: estado.agujero }] : []) };
       if (!estado.enCurso) throw new Error('sin red en las pruebas');
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify([{ valor: estado.enCurso }]) };
     } },
@@ -109,6 +110,14 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
     fallarEnvios: si => { estado.fallar = si; },
     // Un admin de mentira, con un código de prueba: el de verdad no se conoce aquí
     fijarHuellaAdmin: codigo => { contexto.__huella = createHash('sha256').update(codigo).digest('hex'); vm.runInContext("HUELLAS_ADMIN[__huella] = 'Marcos'", contexto); },
+    // Un jugador de mentira con un código de prueba (los de verdad no se conocen)
+    fijarHuellaJugador: (codigo, nombre) => {
+      contexto.__huella = createHash('sha256').update(codigo).digest('hex');
+      contexto.__nombre = nombre;
+      vm.runInContext('HUELLAS_JUGADORES[__huella] = __nombre', contexto);
+    },
+    // La fase del agujero que responde Supabase: { fase, pregunta } o null
+    fijarAgujero: v => { estado.agujero = v; },
     // Lo que recibe el Apps Script: el texto del POST. Devuelve el JSON que respondería
     post: texto => JSON.parse(doPost({ postData: { contents: texto } })),
     votar: datos => JSON.parse(doPost({ postData: { contents: JSON.stringify({ secret: 'pissleague', ...datos }) } })),

@@ -1,0 +1,68 @@
+/* La votación de la Temporada 2 (js/votacion-t2.js): fondo negro como el agujero,
+   Anton para los títulos, Sora para el texto y el verde de la app.
+   Las animaciones de las pantallas, al final: se pueden cambiar sin tocar lo demás. */
+.vt{position:fixed;inset:0;z-index:35;background:#030504;color:#F2F5F3;font-family:Sora,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.vt *{box-sizing:border-box}
+.vt-pantalla{position:relative;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 72px) 28px calc(env(safe-area-inset-bottom,0px) + 64px)}
+.vt-centro{width:100%;max-width:560px;margin:auto}
+
+/* Una condición por pantalla: se avanza hacia abajo y se para en cada una */
+.vt-scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;outline:none;scrollbar-width:none}
+.vt-scroll::-webkit-scrollbar{display:none}
+.vt-scroll .vt-pantalla{min-height:100%;scroll-snap-align:start;scroll-snap-stop:always}
+.vt-etq{margin:0 0 18px;font:700 11px/1.2 Sora,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:rgba(31,224,101,.85)}
+.vt-texto{margin:0;font:400 clamp(17px,5.4vw,23px)/1.5 Sora,sans-serif;color:#F2F5F3}
+.vt-sigue{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);margin:0;text-align:center;font:700 10px/1 Sora,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:rgba(242,245,243,.4);animation:vt-late 2.4s ease-in-out infinite}
+.vt-sigue::after{content:'';display:block;width:9px;height:9px;margin:9px auto 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+@keyframes vt-late{50%{opacity:.35}}
+
+/* La decisión */
+.vt-final .vt-centro,.vt-resultados .vt-centro{display:flex;flex-direction:column;align-items:center;text-align:center}
+.vt-titulo{margin:0;font:400 clamp(36px,11vw,52px)/1 Anton,sans-serif;letter-spacing:.01em;text-transform:uppercase}
+.vt-pregunta{margin:18px 0 0;font:400 clamp(26px,8vw,34px)/1 Anton,sans-serif;text-transform:uppercase;color:#1FE065;text-shadow:0 0 24px rgba(31,224,101,.45)}
+.vt-botones{display:flex;gap:14px;width:100%;max-width:360px;margin-top:36px}
+.vt-botones button{flex:1;min-height:80px;border:0;border-radius:20px;font:400 36px/1 Anton,sans-serif;letter-spacing:.06em;cursor:pointer;transition:transform .12s,opacity .3s}
+.vt-si{background:#1FE065;color:#04130a}
+.vt-no{background:#1a1f1c;color:#F2F5F3;box-shadow:inset 0 0 0 2px rgba(242,245,243,.3)}
+.vt-botones button:disabled{opacity:.25;cursor:default}
+.vt-botones button:not(:disabled):active{transform:scale(.96)}
+.vt-nota{margin:16px 0 0;font:400 12px/1.4 Sora,sans-serif;color:rgba(242,245,243,.55)}
+.vt-tuyo{margin:18px 0 0;font:700 14px/1.4 Sora,sans-serif;color:rgba(242,245,243,.85)}
+.vt-enlace{margin-top:28px;padding:10px 12px;border:0;background:none;color:#1FE065;font:700 13px/1.2 Sora,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* La confirmación */
+.vt-confirmar{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:24px;background:rgba(3,5,4,.86)}
+.vt-caja{width:100%;max-width:340px;padding:26px 22px 20px;border-radius:22px;background:#0d1210;box-shadow:inset 0 0 0 1px rgba(31,224,101,.35),0 20px 60px rgba(0,0,0,.6);text-align:center}
+.vt-caja__texto{margin:0;font:400 16px/1.55 Sora,sans-serif}
+.vt-caja__texto b{font:400 26px/1 Anton,sans-serif;letter-spacing:.04em;color:#F2F5F3}
+.vt-caja__texto b.es-si{color:#1FE065}
+.vt-error{margin:14px 0 0;font:400 13px/1.4 Sora,sans-serif;color:#ff6b6b}
+.vt-acciones{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+.vt-votar{min-height:54px;border:0;border-radius:99px;background:#1FE065;color:#04130a;font:400 22px/1 Anton,sans-serif;letter-spacing:.06em;cursor:pointer}
+.vt-cancelar{min-height:46px;border:0;border-radius:99px;background:none;color:rgba(242,245,243,.75);font:700 14px/1 Sora,sans-serif;box-shadow:inset 0 0 0 1.5px rgba(242,245,243,.25);cursor:pointer}
+.vt-acciones button:disabled{opacity:.5;cursor:default}
+
+/* Los resultados (anónimos) */
+.vt-resultados{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain}
+.vt-recuento{width:100%;max-width:380px;margin:26px auto 0;text-align:left}
+.vt-barra{margin-top:18px}
+.vt-barra__cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.vt-barra__cab b{font:400 30px/1 Anton,sans-serif;letter-spacing:.04em}
+.vt-barra__cab span{font:700 14px/1 Sora,sans-serif;color:rgba(242,245,243,.85)}
+.vt-barra__fondo{height:14px;margin-top:8px;border-radius:99px;background:rgba(242,245,243,.1);overflow:hidden}
+.vt-barra__fondo i{display:block;height:100%;border-radius:inherit;background:rgba(242,245,243,.75);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.vt-barra--si b{color:#1FE065}
+.vt-barra--si .vt-barra__fondo i{background:#1FE065}
+.vt-barra--si.es-ganador .vt-barra__fondo{box-shadow:0 0 18px rgba(31,224,101,.55)}
+.vt-barra--no.es-ganador .vt-barra__fondo{box-shadow:0 0 18px rgba(242,245,243,.4)}
+.vt-ganador{margin:0 0 6px;text-align:center;font:400 30px/1 Anton,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#1FE065;text-shadow:0 0 24px rgba(31,224,101,.5)}
+.vt-ganador--no{color:#F2F5F3;text-shadow:0 0 24px rgba(242,245,243,.35)}
+.vt-cuantos{margin:22px 0 0;text-align:center;font:700 14px/1.3 Sora,sans-serif;color:rgba(242,245,243,.85)}
+.vt-recuento .vt-tuyo{text-align:center}
+/* En el agujero, con la votación cerrada */
+.ag-resultado .vt-recuento{margin-top:10px}
+
+/* Animaciones (las cambia votacion-t2-animaciones.js) */
+@keyframes vt-aparece{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.vt-aparece{animation:vt-aparece .45s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.vt-aparece,.vt-sigue{animation:none}}

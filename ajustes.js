@@ -108,6 +108,12 @@ var AJUSTES = {
     segundosCarrusel: 5,      // cada cuánto pasa de tarjeta el carrusel de Líderes en el móvil
   },
 
+  /* ── VÍDEO DESTACADO ─────────────────────────────────────────────────────
+     Una tarjeta con un vídeo de YouTube en Inicio, debajo de la del Wrapped, aparte de
+     los resúmenes. titulo: lo que se lee en la tarjeta; url: el enlace de YouTube.
+     Para quitarla, pon:  videoDestacado: null,  */
+  videoDestacado: { titulo: 'Propuesta: Temporada 2', url: 'https://youtu.be/A30ku8VNdqg' },
+
   /* ── CALENDARIO ──────────────────────────────────────────────────────────
      El ID del Google Calendar del que sale «Próximo partido». Si lo cambias, cámbialo
      también en CALENDARIO_ID de apps-script/votos.gs (los avisos de partidos salen de ahí).  */

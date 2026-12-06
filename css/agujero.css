@@ -31,6 +31,7 @@
 @media (prefers-reduced-motion:reduce){.ag-marca,.ag-pista{animation:none}}
 
 /* La integración en la app: por encima de la cabecera y por debajo de los modales (500) */
-.agujero-capa{position:fixed;inset:0;z-index:450}
-.agujero-volver{position:absolute;z-index:31;top:calc(env(safe-area-inset-top,0px) + 12px);left:8px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:rgba(242,245,243,.55);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.agujero-volver .icono{font-size:20px;-webkit-mask-image:url(../img/iconos/volver.svg);mask-image:url(../img/iconos/volver.svg)}
+.agujero-capa{position:fixed;inset:0;z-index:450;background:#030504}
+/* La X: cierra el agujero (y la votación) y lleva a la app. Encima de todo lo de dentro */
+.agujero-cerrar{position:absolute;z-index:40;top:calc(env(safe-area-inset-top,0px) + 12px);left:8px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:rgba(242,245,243,.55);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.agujero-cerrar .icono{font-size:18px;-webkit-mask-image:url(../img/iconos/cerrar.svg);mask-image:url(../img/iconos/cerrar.svg)}
