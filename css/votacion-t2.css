@@ -62,7 +62,57 @@
 /* En el agujero, con la votación cerrada */
 .ag-resultado .vt-recuento{margin-top:10px}
 
-/* Animaciones (las cambia votacion-t2-animaciones.js) */
-@keyframes vt-aparece{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.vt-aparece{animation:vt-aparece .45s cubic-bezier(.2,.8,.2,1)}
-@media (prefers-reduced-motion:reduce){.vt-aparece,.vt-sigue{animation:none}}
+/* Animaciones (las pone votacion-t2-animaciones.js): partículas, texto que aparece, el sello del voto */
+.vt{background:transparent}
+.vt-fondo{position:absolute;inset:0;z-index:34;display:block;width:100%;height:100%;pointer-events:none;background:#030504}
+.vt-hiper{position:absolute;inset:0;z-index:37;display:block;width:100%;height:100%;pointer-events:none;transition:opacity .8s ease}
+.vt-hiper--fuera{opacity:0}
+
+@keyframes vt-aparece{from{opacity:0}to{opacity:1}}
+.vt-aparece{animation:vt-aparece .6s ease both}
+
+/* Condiciones: número gigante de fondo, texto palabra a palabra y una línea de firma */
+.vt-condicion{overflow:hidden}
+.vt-num{position:absolute;right:-6px;top:calc(env(safe-area-inset-top,0px) + 40px);font:400 min(52vw,300px)/1 Anton,sans-serif;color:transparent;-webkit-text-stroke:1.5px rgba(31,224,101,.22);pointer-events:none;opacity:0;transform:translateY(40px) scale(.9);transition:opacity 1.2s ease,transform 1.4s cubic-bezier(.2,.8,.2,1)}
+.vt-viva .vt-num{opacity:1;transform:none}
+.vt-condicion:not(.vt-viva) .vt-texto,.vt-condicion:not(.vt-viva) .vt-etq{opacity:0}
+.vt-viva .vt-etq{animation:vt-etq .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vt-etq{from{opacity:0;letter-spacing:.7em;filter:blur(6px)}to{opacity:1;letter-spacing:.24em;filter:none}}
+.vt-palabra{display:inline-block;opacity:0;animation:vt-palabra .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vt-palabra{from{opacity:0;transform:translateY(10px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+.vt-firma{display:block;height:2px;margin-top:26px;border-radius:2px;background:linear-gradient(90deg,#1FE065,rgba(31,224,101,0));box-shadow:0 0 12px rgba(31,224,101,.6);transform:scaleX(0);transform-origin:0 50%}
+.vt-viva .vt-firma{animation:vt-firma 1.4s 2.2s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes vt-firma{to{transform:scaleX(1)}}
+
+/* La decisión: el título cae letra a letra, la pregunta se enciende, los botones suben */
+.vt-final:not(.vt-viva) .vt-titulo,.vt-final:not(.vt-viva) .vt-pregunta,.vt-final:not(.vt-viva) .vt-botones{opacity:0}
+.vt-letra{display:inline-block;opacity:0;animation:vt-letra .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes vt-letra{from{opacity:0;transform:translateY(-60px) scale(1.8);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+.vt-viva .vt-pregunta{animation:vt-enciende 1.2s 1.6s ease both}
+@keyframes vt-enciende{0%{opacity:0;text-shadow:none}30%{opacity:1}45%{opacity:.3}60%,100%{opacity:1;text-shadow:0 0 24px rgba(31,224,101,.45)}}
+.vt-viva .vt-botones{animation:vt-botones .9s 2.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vt-botones{from{opacity:0;transform:translateY(40px) scale(.9)}to{opacity:1;transform:none}}
+.vt-viva .vt-si:not(:disabled){animation:vt-pulso 2.4s 3.2s ease-in-out infinite}
+@keyframes vt-pulso{50%{box-shadow:0 0 0 6px rgba(31,224,101,.12),0 0 34px rgba(31,224,101,.45)}}
+
+/* Confirmación y sello del voto */
+.vt-aparece-caja .vt-caja{animation:vt-caja .45s cubic-bezier(.3,1.5,.5,1) both}
+.vt-aparece-caja{animation:vt-aparece .3s ease both}
+@keyframes vt-caja{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+.vt-trozo{display:inline-block;white-space:nowrap}
+.vt-sello{display:flex;flex-direction:column;align-items:center;gap:10px;animation:vt-sello .7s cubic-bezier(.3,1.6,.5,1) both}
+.vt-sello span{font:700 12px/1 Sora,sans-serif;letter-spacing:.35em;text-transform:uppercase;color:rgba(242,245,243,.75)}
+.vt-sello b{padding:4px 30px;border:5px solid currentColor;border-radius:18px;font:400 96px/1.05 Anton,sans-serif;letter-spacing:.04em;transform:rotate(-6deg)}
+.vt-sello.es-si b{color:#1FE065;text-shadow:0 0 30px rgba(31,224,101,.6);box-shadow:0 0 40px rgba(31,224,101,.35)}
+.vt-sello.es-no b{color:#F2F5F3;text-shadow:0 0 30px rgba(242,245,243,.4)}
+@keyframes vt-sello{from{opacity:0;transform:scale(2.6)}to{opacity:1;transform:none}}
+
+/* Resultados */
+.vt-resultados .vt-titulo{animation:vt-letra .8s .1s cubic-bezier(.3,1.4,.5,1) both}
+.vt-barra__fondo i{box-shadow:0 0 14px rgba(31,224,101,.5)}
+.vt-barra--no .vt-barra__fondo i{box-shadow:0 0 14px rgba(242,245,243,.35)}
+
+@media (prefers-reduced-motion:reduce){
+  .vt-aparece,.vt-sigue,.vt-palabra,.vt-letra,.vt-viva .vt-etq,.vt-viva .vt-pregunta,.vt-viva .vt-botones,.vt-viva .vt-firma,.vt-sello,.vt-aparece-caja .vt-caja{animation:none;opacity:1;transform:none;filter:none}
+  .vt-firma{transform:none}
+}
