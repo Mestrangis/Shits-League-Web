@@ -132,7 +132,7 @@ async function abrir(navegador, { ancho = 412, alto = 800, movil = true, sesion 
     const res = await r.fetch();
     r.fulfill({ response: res, body: (await res.text()).replace(/hoja: '1UW[^']*'/, `hoja: '${H2627}'`)
       // Sin el vídeo destacado: aquí se prueban los resúmenes (el destacado, en votacion-t2.mjs)
-      .replace(/videoDestacado:\s*\{[^}]*\}/, 'videoDestacado: null') });
+      .replace(/videoDestacado:\s*true/, 'videoDestacado: false') });
   });
   await ctx.route('**/sheets.googleapis.com/**', r => {
     const [, id, h] = decodeURIComponent(new URL(r.request().url()).pathname).match(/spreadsheets\/([^/]+)\/values\/(.+)$/);
@@ -386,9 +386,9 @@ try {
 
       /* Extras */
       const filasExtras = await page.$$eval('.extras a', a => new Set(a.map(x => Math.round(x.getBoundingClientRect().top))).size);
-      check(filasExtras === 1, 'los extras, en una fila', filasExtras);
+      check(filasExtras <= 2, 'los extras, en una o dos filas (Spotify y un botón por documento)', filasExtras);
       const extras = await page.$$eval('.extras a', a => a.map(x => x.textContent.trim() + '>' + x.getAttribute('href').slice(0, 24)));
-      check(extras.length === 3 && extras[0].includes('Spotify') && extras[1].includes('Acta') && extras[2].includes('Reglamento'), 'extras', extras.join());
+      check(extras.length === 4 && extras[0].includes('Spotify') && extras[1].includes('Acta') && extras[2].includes('Reglamento') && extras[3].startsWith('Exención de responsabilidad>assets/exencion'), 'extras: Spotify y los documentos de ajustes.js, en su orden', extras.join());
       check(await page.$('.inicio-block iframe[src*="spotify"]') === null && !(await texto(page, '#panel-inicio')).includes('DESCARGAS'), 'fuera Spotify incrustado y Descargas');
       check(red.youtube.every(u => !u.includes('spotify')), 'Spotify no se carga');
       check(errores.length === 0, 'sin errores', errores.join());

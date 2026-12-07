@@ -18,6 +18,7 @@
      vuelve a instalar todo).
    · Sonidos de los partidos (audio/): no se precargan; al pedirlos se guardan
      en su caché, comprobados contra su huella.
+   · admin.html (el portal de admin): otra página, pero va en la versión como el resto.
    · Wrapped de la 24/26 (wrapped-24-26/): es otra página, no la app. Tampoco se
      precarga: se guarda al abrirlo, en su caché y comprobado contra su huella.
    · Fotos de las cartas (Cloudinary): caché propia, «primero la caché», con
@@ -26,12 +27,13 @@
    Sube CACHE_NAME para empezar con cachés nuevas (lo igual se copia, comprobado).
 ═══════════════════════════════════════════════ */
 
-const CACHE_NAME = 'shits-league-v59';
+const CACHE_NAME = 'shits-league-v60';
 const CACHE_ESTADO = `${CACHE_NAME}-estado`;   // ACTIVA: la etiqueta de la versión que manda
 const CACHE_FOTOS = 'slr-fotos-cartas';
 const CACHE_FUENTES = 'sl-fuentes';
 const CACHE_AUDIO = 'slr-audio';
 const CACHE_WRAPPED = 'sl-wrapped';
+const PAGINAS_APARTE = new Set(['admin.html']);
 const MAX_FOTOS = 600;
 const ACTIVA = '__activa__.json';
 const ENTERA = '__entera__.json';                   // marca de «esta parte está entera», con la etiqueta
@@ -247,7 +249,8 @@ self.addEventListener('fetch', event => {
   // La web: de la versión activa
   if (url.href.startsWith(BASE)) {
     const pedida = decodeURIComponent(url.pathname.slice(new URL(BASE).pathname.length));
-    const ruta = req.mode === 'navigate' ? 'index.html' : pedida;
+    // Navegar es abrir la app (index.html), salvo las páginas aparte que van en la versión: el portal de admin
+    const ruta = req.mode === 'navigate' ? (PAGINAS_APARTE.has(pedida) ? pedida : 'index.html') : pedida;
     if (ruta === 'version.json' || ruta === 'sw.js' || url.searchParams.has('v')) return;   // siempre de la red
     // Antes que la navegación a la app: el Wrapped es otra página
     if (pedida.startsWith('wrapped-24-26/')) {

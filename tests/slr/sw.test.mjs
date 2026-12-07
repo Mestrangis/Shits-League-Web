@@ -53,7 +53,7 @@ function desplegar(app, rush, { audio = {}, commit = 'c0ffee1' } = {}) {
   return { version: h12(JSON.stringify([m.app, m.rush, m.audio])), commit, fecha: '2026-10-29T10:00:00Z', ...m, contenido: { ...app, ...rush, ...audio } };
 }
 const A = desplegar(
-  { 'index.html': 'inicio A', 'js/app.js': 'app A', 'css/main.css': 'css', 'js/rush-panel.js': 'panel' },
+  { 'index.html': 'inicio A', 'admin.html': 'portal A', 'js/app.js': 'app A', 'css/main.css': 'css', 'js/rush-panel.js': 'panel' },
   { 'js/slr/rush.js': 'rush A', 'js/slr/api.js': 'api', 'css/slr.css': 'slr css', 'img/slr/x.svg': 'svg' });
 const B = desplegar(
   { 'index.html': 'inicio B', 'js/app.js': 'app B', 'css/main.css': 'css', 'js/rush-panel.js': 'panel' },
@@ -99,7 +99,7 @@ function arrancar({ caches = almacen(), servidor = { despliegue: A }, CACHE_NAME
     activar: v => pedir({ tipo: 'activar', version: v }),
     verificar: () => pedir({ tipo: 'verificar' }),
     reparar: () => pedir({ tipo: 'reparar' }),
-    texto: async url => { const r = await evento('fetch', { request: { url: BASE + url, method: 'GET', mode: url === '' ? 'navigate' : 'cors' } }).respuesta; return r && (r.status === 200 ? r.text() : `(${r.status})`); },
+    texto: async (url, modo) => { const r = await evento('fetch', { request: { url: BASE + url, method: 'GET', mode: modo ?? (url === '' ? 'navigate' : 'cors') } }).respuesta; return r && (r.status === 200 ? r.text() : `(${r.status})`); },
     red: () => pedidos.filter(p => p.url.startsWith(BASE)).map(p => p.url.slice(BASE.length)),
     eventos: () => mensajes.filter(m => m.tipo === 'version'),
   };
@@ -126,6 +126,8 @@ test('instalar la Shits League: solo esa parte, saltándose las cachés y compro
   sw.pedidos.length = 0;
   assert.equal(await sw.texto('js/app.js'), 'app A');
   assert.equal(await sw.texto(''), 'inicio A', 'navegación → index.html');
+  assert.equal(await sw.texto('admin.html', 'navigate'), 'portal A', 'navegar al portal de admin → admin.html, no la app');
+  assert.equal(await sw.texto('cualquier/cosa', 'navigate'), 'inicio A', 'cualquier otra navegación → la app');
   assert.equal(sw.pedidos.length, 0, 'de la caché');
 });
 

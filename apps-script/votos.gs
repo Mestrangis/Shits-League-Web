@@ -47,13 +47,15 @@ function doPost(e) {
     if (body.action === 'estadoDispositivo') return json(estadoDispositivo(body));
     if (body.action === 'votarAgujero') return json(votarAgujero(body));
     if (body.action === 'agujeroEstado') return json(agujeroEstado(body));
-    if (['listaDispositivos', 'notificacionPrueba', 'simulacroAvisos', 'agujeroRecuento', 'avisarAgujero'].includes(body.action)) {
+    if (['listaDispositivos', 'notificacionPrueba', 'simulacroAvisos', 'agujeroRecuento', 'avisarAgujero', 'enviarNotificacionAdmin', 'ultimosAvisos'].includes(body.action)) {
       const admin = adminDe(body);
       if (!admin) return json({ ok: false, error: 'Solo para el admin' });
       if (body.action === 'listaDispositivos') return json(listaDispositivos());
       if (body.action === 'notificacionPrueba') return json(notificacionPrueba(admin));
       if (body.action === 'agujeroRecuento') return json({ ok: true, ...recuentoAgujero() });
       if (body.action === 'avisarAgujero') return json(avisarAgujero());
+      if (body.action === 'enviarNotificacionAdmin') return json(enviarNotificacionAdmin(admin, body));
+      if (body.action === 'ultimosAvisos') return json({ ok: true, avisos: ultimosAvisos() });
       return json(ejecutarAvisos(Date.now(), true));
     }
     return json({ ok: false, error: 'Acción desconocida' });
@@ -359,15 +361,55 @@ function enviarNotificacion(aviso) {
   if (aviso.imagen) payload.chrome_web_image = aviso.imagen;
   if (aviso.a !== 'todos') {
     const r = postOneSignal({ ...payload, include_aliases: { external_id: aviso.a } });
-    return r.error ? { ok: false, error: r.error } : { ok: true, id: r.id || '' };
+    if (r.error) return { ok: false, error: r.error };
+    if (r.id) registrarEnvio(aviso);
+    return { ok: true, id: r.id || '' };
   }
   let ultimo = '';
   for (const segmento of SEGMENTOS_TODOS) {
     const r = postOneSignal({ ...payload, included_segments: [segmento] });
-    if (r.id) return { ok: true, id: r.id };
+    if (r.id) { registrarEnvio(aviso); return { ok: true, id: r.id }; }
     ultimo = r.error || JSON.stringify(r.errors || r).slice(0, 200);
   }
   return { ok: false, error: ultimo };
+}
+
+/* ── El registro de lo enviado (para el portal de admin: «Últimos avisos enviados») ── */
+// En las propiedades del script, los más nuevos primero. Una propiedad aguanta 9 KB: los textos, recortados
+const REGISTRO_AVISOS = 'log:avisos';
+const REGISTRO_MAX = 20;
+function registrarEnvio(aviso) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let lista = [];
+    try { lista = JSON.parse(props.getProperty(REGISTRO_AVISOS) || '[]'); } catch (err) { lista = []; }
+    lista.unshift({
+      fecha: fechaHoraMadrid(new Date()),
+      titulo: String(aviso.titulo || 'Shits League').slice(0, 80),
+      cuerpo: String(aviso.cuerpo || '').slice(0, 160),
+      a: aviso.a === 'todos' ? 'todos' : (aviso.a || []).slice(0, 20),
+    });
+    props.setProperty(REGISTRO_AVISOS, JSON.stringify(lista.slice(0, REGISTRO_MAX)));
+  } catch (err) {
+    console.warn('No se ha podido apuntar el envío: ' + err.message);
+  }
+}
+const ultimosAvisos = () => {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(REGISTRO_AVISOS) || '[]').slice(0, 10); } catch (err) { return []; }
+};
+
+// Desde el portal de admin: título y texto (opcional), a ti o a todos. Abre la app en Inicio
+function enviarNotificacionAdmin(admin, body) {
+  const titulo = String(body.titulo || '').trim();
+  const texto = String(body.texto || '').trim();
+  if (!titulo || titulo.length > 80) return { ok: false, error: 'El título tiene que tener entre 1 y 80 letras' };
+  if (texto.length > 300) return { ok: false, error: 'El texto puede tener 300 letras como mucho' };
+  if (body.a !== 'yo' && body.a !== 'todos') return { ok: false, error: 'Elige a quién: a ti o a todos' };
+  // Sin texto, el título va de texto (OneSignal no envía una notificación sin texto)
+  const r = enviarNotificacion({ a: body.a === 'yo' ? [admin] : 'todos', titulo: texto ? titulo : '', cuerpo: texto || titulo, url: '#inicio' });
+  if (!r.ok) return { ok: false, error: r.error };
+  if (body.a === 'yo' && !r.id) return { ok: false, error: 'OneSignal no conoce ningún móvil tuyo suscrito' };
+  return { ok: true, mensaje: body.a === 'yo' ? 'Enviada a ti' : 'Enviada a todos' };
 }
 
 function notificacionPrueba(admin) {

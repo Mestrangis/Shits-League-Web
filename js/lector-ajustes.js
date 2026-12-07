@@ -8,6 +8,13 @@
 ═══════════════════════════════════════════════ */
 
 const AJUSTES_POR_DEFECTO = {
+  mostrar: { videoDestacado: true, videoAgujero: true, wrapped: true, documentos: true },
+  textos: {
+    eslogan: 'La liga que nunca debió existir —',
+    frase: 'Es una mierda! Es la mayor mierda que he visto en toda mi vida.',
+    sinEmpezar: 'La temporada aún no ha empezado',
+    videoAgujero: '¿No viniste al partido? Mira el vídeo',
+  },
   temporadas: [
     { id: '26-27', nombre: '???', jornadas: null, hoja: '1UW3JRsjC8DHPsMwz9LjyRrqPo2SVTBUtiLkpL8LqCIg', rush: true, puntuacion: null },
     { id: '24-26', nombre: 'Temporada 24/26', jornadas: 16, hoja: '1EHGrFt2Y3QDCOdSV3fVgWvspzXYcir4SmDxOezdSLRY',
@@ -18,11 +25,14 @@ const AJUSTES_POR_DEFECTO = {
       { src: 'assets/Draft 2024.jpg',         alt: 'Draft 2024' },
     ] },
   ],
+  documentos: [
+    { titulo: 'Acta', archivo: 'assets/acta.pdf' },
+    { titulo: 'Reglamento', archivo: 'assets/reglamento.pdf' },
+    { titulo: 'Exención de responsabilidad', archivo: 'assets/exencion-responsabilidad.pdf' },
+  ],
   enlaces: {
     spotify:    'https://open.spotify.com/playlist/4ED3CETGtGm8VYAhcC4Ok5?si=TRYceS8WTd-7zoKMXp3-Gg',
     youtube:    'https://youtube.com/playlist?list=PLTptgVdQcUSUE0YFK4LhRHxyxqTH96nJh&si=cMLi67cImjm7jOeQ',
-    acta:       'assets/acta.pdf',
-    reglamento: 'assets/reglamento.pdf',
   },
   // Las cuentas de siempre: solo hasta que llega la lista de Supabase (js/cuentas.js), que se
   // guarda en el móvil. Con un móvil nuevo y sin conexión, el login sigue funcionando con estas
@@ -46,11 +56,6 @@ const AJUSTES_POR_DEFECTO = {
     { nombre: 'Pelayo',   huella: '7b3762adf5389fc70848e60c00208af6768bd03877bc199549aec5254737d753', foto: '' },
     { nombre: 'Víctor',   huella: '327bef5f4505da8ef5b97fed057a33a6c4376efc9b07daee6086cbe69f202af7', foto: '' },
   ],
-  textos: {
-    eslogan: 'La liga que nunca debió existir —',
-    frase: 'Es una mierda! Es la mayor mierda que he visto en toda mi vida.',
-    sinEmpezar: 'La temporada aún no ha empezado',
-  },
   inicio: { tusPartidosALaVista: 5, segundosCarrusel: 5 },
   videoDestacado: null,
   videoAgujero: null,
@@ -141,6 +146,11 @@ function leerAjustes(escritos, defecto, avisar) {
     return { nombre, huella, foto: foto.trim() };
   }
 
+  function documento(d) {
+    if (!esObjeto(d) || !esTexto(d.titulo) || !esTexto(d.archivo)) { avisar('un documento sin titulo o sin archivo: lo ignoro'); return null; }
+    return { titulo: d.titulo.trim(), archivo: d.archivo.trim() };
+  }
+
   // Sin repetidos y, si no queda ninguno, los de por defecto
   function lista(nombre, leer, clave) {
     const vistos = new Set(), salida = [];
@@ -184,6 +194,8 @@ function leerAjustes(escritos, defecto, avisar) {
     admins = defecto.admins;
   }
   return {
+    mostrar: grupo('mostrar', v => typeof v === 'boolean', 'tiene que ser true o false'),
+    documentos: lista('documentos', documento, 'archivo'),
     admins: admins.map(a => a.trim()),
     temporadas: lista('temporadas', temporada, 'id'),
     // En los enlaces, vacío es «que no salga»

@@ -2471,6 +2471,13 @@ Con `rendimiento-liga.mjs` (412×915, CPU ×4, «4G lenta», 3 pasadas), la vers
 - **`herramientas/precarga.mjs` incluye `ajustes.js`:** así entra en `version.json`, y cambiarlo es una versión nueva que llega sola a los móviles. No hace falta subir `CACHE_NAME`.
 - **Las temporadas nuevas también van en `HOJAS` de `apps-script/votos.gs`:** el script no puede leer `ajustes.js`.
 
+## Shits League: portal de admin y ajustes.js ordenado
+
+- **El panel de admin es una página aparte (`admin.html`, `js/admin.js`, `css/admin.css`),** pensada para el ordenador y sobria. En el perfil solo queda el botón «Portal de admin». Reutiliza `js/cuentas.js` (Usuarios) y `js/push.js` (diagnóstico). No carga la app: lo que necesita de ella (la sesión de Rush, postScript) lo da `admin.js`. Los permisos, los de siempre, en el servidor.
+- **`admin.html` va en `version.json` y el service worker la sirve en vez de `index.html` (v60).** El botón del perfil, como el del Wrapped, se asegura antes de que mande un worker que la sepa servir (`SLVersion.prepararPagina(60)`).
+- **«Enviar notificación» y «Últimos avisos enviados» van por el Apps Script** (`enviarNotificacionAdmin`, `ultimosAvisos`): la clave de OneSignal sigue solo allí. Cada envío con éxito se apunta en la propiedad `log:avisos` (los 20 últimos).
+- **`ajustes.js`:** arriba, los interruptores (`mostrar`) y los textos; los documentos de Inicio son una lista (`documentos: [{ titulo, archivo }]`). Para añadir un PDF basta con subirlo a `assets/` y añadir una línea.
+
 ## Shits League: las cuentas, en Supabase y desde el panel
 
 - **La fuente es la de Rush (`usuarios` + `codigos`):** ya tenía las mismas 18 cuentas, con las mismas huellas y fotos que `ajustes.js`, así que no hubo que copiar nada. `ajustes.js` ya no las tiene. El panel (sección Usuarios) crea, cambia el código o la foto y da de baja, con funciones `sl_admin_*` que comprueban en el servidor que la sesión es de un admin (`usuarios.es_admin`).

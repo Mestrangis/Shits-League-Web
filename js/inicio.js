@@ -307,7 +307,7 @@ const fotoWrapped = nombre => `wrapped-24-26/fotos/${nombre.normalize('NFD').toL
 
 // El de la cuenta con sesión, también para los admin. Sin Wrapped ni sesión, nada
 function renderTarjetaWrapped() {
-  const nombre = WRAPPED_24_26[getSessionPlayer()];
+  const nombre = AJUSTES_LIGA.mostrar.wrapped ? WRAPPED_24_26[getSessionPlayer()] : null;
   if (!nombre) return '';
   return `<section class="inicio-block inicio-wrapped">
     <a class="wr-tarjeta" href="wrapped-24-26/?j=${encodeURIComponent(nombre)}">
@@ -354,7 +354,7 @@ function htmlDestacado(v, id) {
   </button>`;
 }
 function renderVideoDestacado() {
-  const v = AJUSTES_LIGA.videoDestacado;
+  const v = AJUSTES_LIGA.mostrar.videoDestacado ? AJUSTES_LIGA.videoDestacado : null;
   const id = v && ytId(v.url);
   if (!id) return '';
   return `<section class="inicio-block inicio-destacado">
@@ -372,11 +372,12 @@ function ponerDestacado(panel, sonar) {
 }
 
 /* ── Extras ──────────────────────────────────────────────────────────────── */
+// Spotify y un botón por cada documento de ajustes.js, en su orden
 function renderExtras() {
-  const { spotify, acta, reglamento } = ENLACES_LIGA;
-  const enlace = (url, texto) => (url ? `<a class="extra" href="${url}" target="_blank" rel="noopener">${texto}</a>` : '');
+  const enlace = (url, texto) => (url ? `<a class="extra" href="${escaparApp(url)}" target="_blank" rel="noopener">${escaparApp(texto)}</a>` : '');
+  const documentos = AJUSTES_LIGA.mostrar.documentos ? AJUSTES_LIGA.documentos : [];
   return `<nav class="extras" aria-label="Enlaces de la liga">
-    ${enlace(spotify, 'Playlist en Spotify')}${enlace(acta, 'Acta')}${enlace(reglamento, 'Reglamento')}
+    ${enlace(ENLACES_LIGA.spotify, 'Playlist en Spotify')}${documentos.map(d => enlace(d.archivo, d.titulo)).join('')}
   </nav>`;
 }
 

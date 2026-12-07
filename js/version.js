@@ -19,7 +19,8 @@
      app». Después de arrancar, el worker vuelve a comprobar lo guardado.
    · forzarActualizacion(): el servidor ya no entiende el código guardado (una
      función de Supabase que ya no existe): se busca la versión nueva y se aplica.
-   · prepararWrapped(): antes de abrir el Wrapped, que mande un worker que sepa servirlo.
+   · prepararPagina(v): antes de abrir una página aparte (el Wrapped: v59; el portal de admin:
+     v60), que mande un worker que sepa servirla. prepararWrapped() es prepararPagina(59).
    Sin service worker (navegador viejo, modo privado…), todo funciona por la red.
 ═══════════════════════════════════════════════ */
 (function () {
@@ -108,12 +109,11 @@
   // Los workers de antes de la v59 dan la app a cualquier navegación: el Wrapped saldría en blanco.
   // Si manda uno de esos, se busca el nuevo, se activa y se espera a que tome el mando. Sin
   // conseguirlo responde false y no se navega: una página en blanco no puede salir
-  const WORKER_CON_WRAPPED = 59;
-  async function workerSirveWrapped() {
+  async function workerSirvePagina(minimo) {
     const sw = navigator.serviceWorker.controller ?? (await navigator.serviceWorker.getRegistration())?.active;
     if (!sw) return true;   // sin worker no hay nada que intercepte: va a la red
     const e = await preguntar(sw, { tipo: 'estado' });
-    return Number(/-v(\d+)$/.exec(e?.worker ?? '')?.[1]) >= WORKER_CON_WRAPPED;
+    return Number(/-v(\d+)$/.exec(e?.worker ?? '')?.[1]) >= minimo;
   }
   async function activarWorkerNuevo() {
     const r = await navigator.serviceWorker.getRegistration();
@@ -131,18 +131,19 @@
       await Promise.race([tomaElMando, new Promise(res => setTimeout(res, 8000))]);
     }
   }
-  SLVersion.prepararWrapped = async () => {
+  SLVersion.prepararPagina = async minimo => {
     try {
-      if (await workerSirveWrapped()) return true;
+      if (await workerSirvePagina(minimo)) return true;
       capa('Actualizando la app…');
       await activarWorkerNuevo();
-      return await workerSirveWrapped();
+      return await workerSirvePagina(minimo);
     } catch {
       return false;
     } finally {
       quitarCapa();
     }
   };
+  SLVersion.prepararWrapped = () => SLVersion.prepararPagina(59);
 
   /* ── Al abrir la app ─────────────────────────────────────────────────────── */
   SLVersion.alArrancar = (async () => {

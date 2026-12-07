@@ -305,3 +305,46 @@ test('script y web dicen lo mismo: calendario, usuarios y admins', () => {
   }
   assert.ok(!/⚽|🏆/.test(gs.slice(gs.indexOf('── Notificaciones'))), 'sin emojis en los textos');
 });
+
+test('portal de admin: «Enviar notificación» solo para el admin, a ti o a todos, y queda en «Últimos avisos»', () => {
+  const g = arrancado();
+  g.fijarHuellaAdmin('codigo-de-prueba');
+  g.envios.length = 0;
+  for (const codigo of [undefined, 'otro']) {
+    assert.equal(g.votar({ action: 'enviarNotificacionAdmin', codigo, titulo: 'Hola', a: 'todos' }).ok, false, 'sin ser admin no se envía');
+    assert.equal(g.votar({ action: 'ultimosAvisos', codigo }).ok, false, 'ni se ve el registro');
+  }
+  assert.equal(g.envios.length, 0);
+  assert.equal(g.votar({ action: 'enviarNotificacionAdmin', codigo: 'codigo-de-prueba', titulo: '', a: 'todos' }).ok, false, 'sin título, no');
+  assert.equal(g.votar({ action: 'enviarNotificacionAdmin', codigo: 'codigo-de-prueba', titulo: 'x', a: 'Hugo' }).ok, false, 'solo «yo» o «todos»');
+
+  const yo = g.votar({ action: 'enviarNotificacionAdmin', codigo: 'codigo-de-prueba', titulo: 'Prueba', texto: 'Solo para mí', a: 'yo' });
+  assert.equal(yo.ok, true, yo.error);
+  const e1 = g.envios.at(-1);
+  assert.deepEqual(e1.include_aliases.external_id, ['Marcos']);
+  assert.deepEqual([e1.headings.es, e1.contents.es], ['Prueba', 'Solo para mí']);
+  assert.ok(e1.web_url.endsWith('#inicio') && e1.chrome_web_icon.endsWith('assets/icon-192.png'), 'con el icono, abre Inicio');
+
+  const todos = g.votar({ action: 'enviarNotificacionAdmin', codigo: 'codigo-de-prueba', titulo: 'Partido el viernes', a: 'todos' });
+  assert.equal(todos.ok, true, todos.error);
+  const e2 = g.envios.at(-1);
+  assert.ok(e2.included_segments.length, 'a todos');
+  assert.deepEqual([e2.headings.es, e2.contents.es], ['Shits League', 'Partido el viernes'], 'sin texto, el título va de texto');
+
+  const r = g.votar({ action: 'ultimosAvisos', codigo: 'codigo-de-prueba' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.avisos.map(a => [a.cuerpo, a.a === 'todos' ? 'todos' : a.a.join()]), [['Partido el viernes', 'todos'], ['Solo para mí', 'Marcos']], 'los más nuevos primero');
+  assert.match(r.avisos[0].fecha, /^\d{4}-\d{2}-\d{2} /);
+});
+
+test('«Últimos avisos» guarda los automáticos también, y solo los 10 últimos', () => {
+  const g = arrancado();
+  g.fijarHuellaAdmin('codigo-de-prueba');
+  for (let i = 1; i <= 12; i++) g.votar({ action: 'enviarNotificacionAdmin', codigo: 'codigo-de-prueba', titulo: `Aviso ${i}`, a: 'todos' });
+  g.libro.Votaciones.push(fila(CAB_VOTACIONES, { id: '50', fecha: '2026-11-20', hora: '20:00', lugar: 'Campo' }));
+  g.pasada(AHORA);
+  const r = g.votar({ action: 'ultimosAvisos', codigo: 'codigo-de-prueba' }).avisos;
+  assert.equal(r.length, 10);
+  assert.ok(r[0].cuerpo.startsWith('Nueva votación'), 'el automático, el primero');
+  assert.equal(r[1].cuerpo, 'Aviso 12');
+});

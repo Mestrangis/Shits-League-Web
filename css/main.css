@@ -2049,6 +2049,7 @@ details.mvp-fila[open] > summary .mvp-fila__puntos::after { content: ' ▴'; }
 .perfil-app .dialog-box__btn { margin-top: .6rem; }
 .perfil-admin { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgba(31,224,101,.2); text-align: left; }
 .perfil-admin .dialog-box__btn { margin-top: .5rem; }
+.perfil-admin a.dialog-box__btn { display: block; text-align: center; text-decoration: none; }
 .perfil-admin__titulo { margin: 0 0 .6rem; font-family: 'Anton', sans-serif; font-weight: 400; font-size: 1rem; letter-spacing: .08em; color: #fff; }
 .perfil-admin__seccion { margin-top: .5rem; border: 1px solid rgba(31,224,101,.2); border-radius: 12px; background: rgba(14,32,22,.45); }
 .perfil-admin__seccion[open] { border-color: rgba(31,224,101,.45); }

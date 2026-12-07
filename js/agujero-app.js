@@ -97,7 +97,7 @@ const VIDEO_AGUJERO_MINI_MS = 10000;
 const ICONO_PLAY_AGUJERO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6z"/></svg>';
 
 function idVideoAgujero() {
-  const v = AJUSTES_LIGA.videoAgujero;
+  const v = AJUSTES_LIGA.mostrar.videoAgujero ? AJUSTES_LIGA.videoAgujero : null;
   return v ? ytId(v.url) : null;
 }
 const yaVotoAgujero = () => (agujeroPrueba ? pruebaVoto : agujeroVoto) !== null;
@@ -116,7 +116,7 @@ function mostrarVideoAgujero(vista) {
   pildora.className = 'agujero-video';
   pildora.setAttribute('aria-label', 'Ver el vídeo de la propuesta');
   pildora.innerHTML = `<span class="agujero-video__play">${ICONO_PLAY_AGUJERO}</span>
-    <span class="agujero-video__texto">¿No viniste al partido? Mira el vídeo</span>
+    <span class="agujero-video__texto">${escaparApp(AJUSTES_LIGA.textos.videoAgujero)}</span>
     <i class="agujero-video__barra" aria-hidden="true"></i>`;
   pildora.addEventListener('click', () => abrirVideoAgujero(vista));
   vista.capa.appendChild(pildora);

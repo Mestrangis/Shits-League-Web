@@ -132,9 +132,8 @@ try {
   {
     const { page, red } = E;
     await cuentasCargadas(page, 3);
-    await page.click('#sessionBtn');
-    await page.waitForSelector('#sessionModal.open #sessionAdmin:not([hidden])');
-    await page.click('[data-admin-seccion="usuarios"] summary');
+    // La sección Usuarios está en el portal de admin
+    await page.goto('http://localhost:3000/admin.html#usuarios', { waitUntil: 'load' });
     await page.waitForSelector('[data-admin-usuarios] [data-cuenta]');
     const nombres = await page.$$eval('[data-admin-usuarios] [data-cuenta]', l => l.map(x => x.dataset.cuenta));
     check(nombres.join() === 'Marcos,Hugo,Zeta', 'la lista de cuentas, con su nombre', nombres.join());
