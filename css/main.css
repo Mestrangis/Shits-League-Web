@@ -2016,6 +2016,20 @@ details.mvp-fila[open] > summary .mvp-fila__puntos::after { content: ' ▴'; }
   .tu-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+/* ── Banner de la Temporada 2: arriba de la cabecera, lleva al agujero ── */
+.banner-agujero { grid-column: 1 / -1; align-self: stretch; }
+.banner-agujero[hidden] { display: none; }
+.banner-t2 { display: flex; align-items: center; gap: 18px; width: 100%; padding: 18px 20px; border-radius: 18px; background: #030504; box-shadow: inset 0 0 0 1px rgba(31,224,101,.28), 0 12px 34px rgba(0,0,0,.45); color: #F2F5F3; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
+.banner-t2:active { transform: scale(.98); }
+.banner-t2__agujero { flex: none; width: 58px; height: 58px; border-radius: 50%; background: #000; box-shadow: 0 0 0 3px #1FE065, 0 0 0 5px rgba(200,255,220,.55), 0 0 14px 4px rgba(31,224,101,.55); animation: banner-t2-respira 3s ease-in-out infinite; }
+/* El halo que respira: la sombra del propio círculo */
+@keyframes banner-t2-respira { 50% { box-shadow: 0 0 0 3px #1FE065, 0 0 0 5px rgba(200,255,220,.75), 0 0 32px 14px rgba(31,224,101,.85); } }
+.banner-t2__texto { flex: 1; min-width: 0; }
+.banner-t2__texto b { display: block; font-family: 'Anton', sans-serif; font-weight: 400; font-size: 30px; line-height: 1; letter-spacing: .04em; color: #fff; }
+.banner-t2__texto span { display: block; margin-top: 5px; font-size: 13px; font-weight: 700; color: var(--verde); }
+.banner-t2__flecha { flex: none; width: 12px; height: 12px; margin-right: 4px; border-top: 2.5px solid var(--verde); border-right: 2.5px solid var(--verde); transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .banner-t2__agujero { animation: none; } }
+
 /* ── Instalar la app y activar las notificaciones (solo en móvil) ── */
 .instalar-aviso { display: flex; align-self: stretch; align-items: stretch; flex: none; gap: 4px; border: 1px solid var(--verde); border-radius: 12px; background: rgba(31,224,101,.1); }
 .instalar-aviso[hidden] { display: none; }
@@ -2045,6 +2059,9 @@ details.mvp-fila[open] > summary .mvp-fila__puntos::after { content: ' ▴'; }
 .perfil-admin__cuerpo { padding: 0 14px 14px; }
 .perfil-admin__cuerpo > .dialog-box__btn:first-child { margin-top: 0; }
 .perfil-admin__nota { margin: .4rem 0 0; font-size: 12px; line-height: 1.4; color: #9DC4AD; }
+.perfil-admin__estado { margin: 0 0 .2rem; font-size: 14px; color: #9DC4AD; }
+.perfil-admin__estado b { color: var(--verde); }
+.perfil-admin .dialog-box__btn:disabled { opacity: .35; cursor: default; }
 .perfil-admin select option { background: #06140D; color: #E8FBEF; }
 .perfil-admin .dialog-box__input { margin-top: .5rem; }
 .perfil-admin__lista li.es-si b { color: var(--verde); }

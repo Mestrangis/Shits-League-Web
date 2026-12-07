@@ -32,6 +32,8 @@ let agujeroEntrando = false;     // la cámara entrando: no se repinta nada deba
 let agujeroCerradoAqui = false;  // lo ha cerrado en esta apertura de la app: no se le abre solo otra vez
 let agujeroAbiertoSolo = false;  // lo ha abierto la app por la fase guardada (que puede ser vieja)
 let agujeroTrasSalir = null;     // lo que queda por hacer cuando el historial haya vuelto atrás
+let agujeroSaliendo = false;     // la salida ya está decidida (confirmada, o la hace la app): sin preguntar
+let agujeroHash = '#agujero';    // con el que se ha entrado (el modo prueba tiene el suyo)
 let modulosAgujero = null;
 let agujeroPrueba = false;       // el modo prueba del admin: nada se envía
 let pruebaVoto = null;           // el voto simulado del modo prueba
@@ -70,6 +72,7 @@ async function pedirAjusteAgujero(ms = 4000) {
     if (!FASES_AGUJERO.includes(v?.fase)) return false;
     agujeroAjuste = { ...agujeroAjuste, fase: v.fase, pregunta: v.pregunta || AGUJERO_DEFECTO.pregunta };
     guardarAgujero();
+    pintarBannerAgujero();
     return true;
   } catch { return false; } finally { clearTimeout(t); }
 }
@@ -184,6 +187,7 @@ function mostrarAgujero() {
   if (agujeroVista) return;
   // El modo prueba, solo para el admin; para los demás, #agujero-prueba es el agujero de siempre
   agujeroPrueba = location.hash === HASH_PRUEBA && esAdminLiga();
+  agujeroHash = esHashAgujero(location.hash) ? location.hash : '#agujero';
   pruebaVoto = null;
   const capa = document.createElement('div');
   capa.className = 'agujero-capa';
@@ -191,7 +195,7 @@ function mostrarAgujero() {
     <button class="agujero-cerrar" type="button" aria-label="Cerrar">${icono('cerrar')}</button>
     ${agujeroPrueba ? '<div class="agujero-modo-prueba">Modo prueba · no cuenta</div>' : ''}`;
   document.body.appendChild(capa);
-  capa.querySelector('.agujero-cerrar').addEventListener('click', salirDelAgujero);
+  capa.querySelector('.agujero-cerrar').addEventListener('click', pedirSalirDelAgujero);
   agujeroVista = { capa, raiz: capa.querySelector('.agujero-raiz'), control: null, firma: '', flujo: null, flujoRaiz: null };
   pintarAgujero().catch(e => console.warn('[agujero] No se ha podido montar:', e.message));
   actualizarAgujero();
@@ -208,6 +212,7 @@ function cerrarAgujero() {
   agujeroVista = null;
   agujeroPrueba = false;
   pruebaVoto = null;
+  agujeroSaliendo = false;
   if (esHashAgujero(location.hash)) history.replaceState(history.state, '', `#${STATE.activeTab}`);
 }
 
@@ -216,6 +221,20 @@ function salirDelAgujero() {
   const aLaEnCurso = () => { if (STATE.season !== temporadaEnCursoId) switchSeason(temporadaEnCursoId, { elegida: false }); };
   if (esHashAgujero(location.hash)) volverDelAgujero(aLaEnCurso);
   else { cerrarAgujero(); aLaEnCurso(); }   // el historial ya no está en el agujero
+}
+
+/* ── El banner de Inicio: mientras se vota o hay resultado, lleva al agujero ── */
+function pintarBannerAgujero() {
+  const el = document.getElementById('bannerAgujero');
+  if (!el) return;
+  const fase = agujeroAjuste.fase;
+  const ver = !!temporadaAgujero() && (fase === 'votacion' || fase === 'cerrada');
+  el.hidden = !ver;
+  el.innerHTML = ver ? `<button class="banner-t2" type="button" data-abrir-agujero>
+      <span class="banner-t2__agujero" aria-hidden="true"></span>
+      <span class="banner-t2__texto"><b>TEMPORADA 2</b><span>${fase === 'cerrada' ? 'Mira el resultado' : 'Entra y vota'}</span></span>
+      <span class="banner-t2__flecha" aria-hidden="true"></span>
+    </button>` : '';
 }
 
 // Desde el selector o al abrir la app: con entrada en el historial, para que el botón atrás lo cierre
@@ -227,13 +246,43 @@ function abrirAgujero(hash = '#agujero') {
 // Como el botón atrás. Lo cierra alCambiarHistorial, abajo
 function volverDelAgujero(despues = null) {
   agujeroTrasSalir = despues;
+  agujeroSaliendo = true;
   history.back();
+}
+
+// La X y el botón atrás: antes, la confirmación de la app (no la del navegador)
+function pedirSalirDelAgujero() {
+  const capa = agujeroVista?.capa;
+  if (!capa || capa.querySelector('.agujero-salir')) return;
+  const enCurso = temporadaPorId(temporadaEnCursoId)?.corta ?? '';
+  const caja = document.createElement('div');
+  caja.className = 'agujero-salir';
+  caja.setAttribute('role', 'dialog');
+  caja.setAttribute('aria-modal', 'true');
+  caja.innerHTML = `<div class="agujero-salir__caja">
+      <p class="agujero-salir__titulo">¿Salir del agujero?</p>
+      <p class="agujero-salir__texto">Irás a la temporada ${enCurso}. Puedes volver cuando quieras desde Inicio.</p>
+      <div class="agujero-salir__acciones">
+        <button class="agujero-salir__si" type="button" data-salir-si>Salir</button>
+        <button class="agujero-salir__no" type="button" data-salir-no>Quedarme</button>
+      </div>
+    </div>`;
+  capa.appendChild(caja);
+  caja.querySelector('[data-salir-no]').addEventListener('click', () => caja.remove());
+  caja.querySelector('[data-salir-si]').addEventListener('click', () => { caja.remove(); salirDelAgujero(); });
+  caja.querySelector('[data-salir-no]').focus();
 }
 
 // popstate y hashchange: con cualquiera de los dos (la app puede haber cambiado el hash del agujero)
 function alCambiarHistorial() {
   if (esHashAgujero(location.hash)) { if (!agujeroPedido) mostrarAgujero(); return; }
   if (!agujeroPedido) return;
+  // El botón atrás sin haber confirmado: se queda en el agujero y lo pregunta
+  if (!agujeroSaliendo) {
+    history.pushState(history.state, '', agujeroHash);
+    pedirSalirDelAgujero();
+    return;
+  }
   const despues = agujeroTrasSalir;
   agujeroTrasSalir = null;
   cerrarAgujero();
@@ -248,6 +297,8 @@ function abrirSiVotacion(deGuardada = false) {
 }
 
 function initAgujero() {
+  document.addEventListener('click', e => { if (e.target.closest('[data-abrir-agujero]')) abrirAgujero(); });
+  pintarBannerAgujero();
   window.addEventListener('hashchange', alCambiarHistorial);
   window.addEventListener('popstate', alCambiarHistorial);
   let ocultaDesde = 0;

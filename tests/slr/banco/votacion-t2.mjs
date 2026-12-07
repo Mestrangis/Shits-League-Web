@@ -74,6 +74,13 @@ const sinNombres = async page => {
   const t = await page.$eval('.agujero-capa', e => e.innerText).catch(() => '');
   return TODOS.filter(n => t.includes(n));
 };
+// Espera a que un texto llegue a su valor (las barras y números cuentan desde cero al verse)
+const esperarTexto = (page, sel, valor) => page.waitForFunction(([s, v]) => document.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() === v, [sel, valor], { timeout: 8000 }).then(() => true, () => false);
+// La sección de resultados, en pantalla dentro del scroll único
+const resultadosEnPantalla = page => page.evaluate(() => {
+  const c = document.querySelector('.vt-scroll'), r = document.querySelector('.vt-resultados');
+  return !!c && !!r && !r.hidden && Math.abs(c.scrollTop - r.offsetTop) < 4;
+});
 const irA = (page, n) => page.$eval('.vt-scroll', (el, k) => el.scrollTo({ top: el.clientHeight * k, behavior: 'instant' }), n);
 const votarConCondiciones = async (page, lado, { dobleToque = false } = {}) => {
   for (let k = 1; k <= 3; k++) { await irA(page, k); await dormir(450); }
@@ -120,7 +127,8 @@ try {
     check(JSON.stringify(etiquetas) === JSON.stringify(['Condición 1 de 3', 'Condición 2 de 3', 'Condición 3 de 3']), '«Condición 1 de 3»…', etiquetas.join(' | '));
     const textos = await page.$$eval('.vt-condicion .vt-texto', e => e.map(x => x.textContent));
     check(JSON.stringify(textos) === JSON.stringify(CONDICIONES), 'los tres textos, exactos y en orden');
-    check(await texto(page, '.vt-final .vt-titulo') === 'La decisión es tuya.' && await texto(page, '.vt-final .vt-pregunta') === '¿Temporada 2?', 'la pantalla final: «La decisión es tuya.» y «¿Temporada 2?»');
+    check(await texto(page, '.vt-final .vt-titulo') === 'Llegó la hora de escoger.' && await texto(page, '.vt-final .vt-pregunta') === 'Shits League · Temporada 2', 'la pantalla final: «Llegó la hora de escoger.» y «Shits League · Temporada 2»');
+    check(await page.$eval('.vt-resultados', r => r.hidden).catch(() => false), 'los resultados, escondidos hasta votar');
     await foto('2-condicion-1');
     check(await page.$$eval('[data-voto]', b => b.every(x => x.disabled)), 'sin pasar las condiciones no se puede votar');
     await irA(page, 3);
@@ -146,8 +154,11 @@ try {
     await page.click('[data-votar]');
     await page.waitForSelector('.vt-resultados', { timeout: 15000 });
     check(gas.estado.propiedades['agv:Hugo'] === 'si' && red.votos === 1, 'voto guardado en el Apps Script: SÍ');
+    check(await page.$('.vt-final') === null && await page.$('.vt-scroll') !== null, 'un solo scroll: la decisión desaparece y en su lugar, los resultados');
+    check(await resultadosEnPantalla(page), 'tras la animación, el scroll queda en los resultados');
+    check(await texto(page, '.vt-resultados .vt-titulo') === 'Shits League · Temporada 2', 'título de resultados: «Shits League · Temporada 2»');
     check(await texto(page, '.vt-cuantos') === '1 de 18 han votado', '«1 de 18 han votado»', await texto(page, '.vt-cuantos'));
-    check(await texto(page, '.vt-barra--si .vt-barra__cab span') === '1 · 100 %' && await texto(page, '.vt-barra--no .vt-barra__cab span') === '0 · 0 %', 'barras con número y porcentaje');
+    check(await esperarTexto(page, '.vt-barra--si .vt-barra__cab span', '1 · 100 %') && await esperarTexto(page, '.vt-barra--no .vt-barra__cab span', '0 · 0 %'), 'barras con número y porcentaje');
     check(await texto(page, '.vt-recuento .vt-tuyo') === 'Has votado SÍ', '«Has votado SÍ»');
     check((await sinNombres(page)).length === 0, 'resultados sin ningún nombre', (await sinNombres(page)).join());
     await foto('5-resultados');
@@ -173,7 +184,7 @@ try {
     await votarConCondiciones(page, 'no', { dobleToque: true });
     check(red.votos === 1 && gas.estado.propiedades['agv:Luis'] === 'no', 'doble toque en «Votar»: un solo voto, NO', `${red.votos} envíos`);
     check(await texto(page, '.vt-cuantos') === '2 de 18 han votado', '«2 de 18 han votado»');
-    check(await texto(page, '.vt-barra--si .vt-barra__cab span') === '1 · 50 %', 'SÍ 1 · 50 %');
+    check(await esperarTexto(page, '.vt-barra--si .vt-barra__cab span', '1 · 50 %'), 'SÍ 1 · 50 %');
     await foto('7-resultados-360');
   }
 
@@ -197,19 +208,28 @@ try {
     check((await texto(page, '.ag-voto .ag-nota') || '').includes('Ya has votado'), 'en el agujero, «Ya has votado»', await texto(page, '.ag-voto .ag-nota'));
     await page.click('[data-ag-accion]');
     await page.waitForSelector('.vt-resultados', { timeout: 15000 });
-    check(await page.$('.vt-scroll') === null, 'al entrar, directo a los resultados');
+    await dormir(300);
+    check(await resultadosEnPantalla(page), 'al entrar, el scroll se abre directamente en los resultados');
+    check(await page.$('.vt-final') === null && await page.$('[data-voto]') === null, 'sin la pantalla de votar ni botones de voto');
     await page.click('[data-ver-condiciones]');
-    await page.waitForSelector('.vt-scroll');
-    check(await page.$('[data-voto]') === null, 'las condiciones otra vez, sin botones de voto');
+    await page.waitForFunction(() => document.querySelector('.vt-scroll').scrollTop < 2, null, { timeout: 5000 }).catch(() => {});
+    check(await page.$eval('.vt-scroll', c => c.scrollTop) < 2, '«Ver otra vez las condiciones» sube hasta la condición 1');
     await irA(page, 3);
-    check(await texto(page, '.vt-final .vt-tuyo') === 'Ya has votado SÍ.', '«Ya has votado SÍ.»');
-    await page.click('[data-ver-resultados]');
-    await page.waitForSelector('.vt-resultados');
+    await dormir(300);
+    check(await resultadosEnPantalla(page), 'bajando, otra vez los resultados');
     check(red.votos === enviados, 'nada de votos nuevos', `${red.votos - enviados}`);
     await foto('8-ya-votado');
 
-    // La X: a la app normal, en la 24/26
+    // La X: primero pregunta; «Quedarme» no sale, «Salir» lleva a la app normal, en la 24/26
     await page.click('.agujero-cerrar');
+    await page.waitForSelector('.agujero-salir');
+    check(await texto(page, '.agujero-salir__titulo') === '¿Salir del agujero?' && await texto(page, '.agujero-salir__texto') === 'Irás a la temporada 24/26. Puedes volver cuando quieras desde Inicio.', 'la X pide confirmación con el texto pedido');
+    check(await texto(page, '[data-salir-si]') === 'Salir' && await texto(page, '[data-salir-no]') === 'Quedarme', 'botones «Salir» y «Quedarme»');
+    await foto('8b-salir');
+    await page.click('[data-salir-no]');
+    check(await hayAgujero(page) && await page.$('.agujero-salir') === null, '«Quedarme» se queda en el agujero');
+    await page.click('.agujero-cerrar');
+    await page.click('[data-salir-si]');
     await page.waitForFunction(() => !document.querySelector('.agujero-capa'));
     check(await page.evaluate(() => location.hash !== '#agujero' && STATE.season === '24-26'), 'la X cierra y deja la app en la 24/26');
     check(await page.evaluate(() => document.getElementById('seasonLabel').textContent.includes('24/26')), 'el selector dice 24/26');
@@ -223,14 +243,26 @@ try {
     await page.click('[data-destacado-play]');
     check((await page.$eval('.inicio-destacado iframe', f => f.src).catch(() => '')).includes('A30ku8VNdqg'), 'al tocarla, el vídeo de YouTube');
 
-    // Volver a entrar desde el selector, y el botón atrás lo cierra
+    // El banner de Inicio lleva al agujero
+    await page.$eval('.pagina--inicio', p => p.scrollTo({ top: 0, behavior: 'instant' }));
+    check(await texto(page, '#bannerAgujero .banner-t2__texto') === 'TEMPORADA 2Entra y vota', 'banner arriba de Inicio: «TEMPORADA 2 · Entra y vota»', await texto(page, '#bannerAgujero .banner-t2__texto'));
+    check(await page.evaluate(() => { const b = document.getElementById('bannerAgujero'), t = document.querySelector('.hero__title'); return b.getBoundingClientRect().bottom <= t.getBoundingClientRect().top; }), 'encima del título «Shits League»');
+    await foto('9b-banner');
+    await page.click('[data-abrir-agujero]');
+    await page.waitForSelector('.agujero-capa [data-ag-accion]');
+    check(await page.evaluate(() => location.hash) === '#agujero', 'el banner abre el agujero');
+    // El botón atrás también pregunta
+    await page.goBack();
+    await page.waitForSelector('.agujero-salir', { timeout: 5000 }).catch(() => {});
+    check(await hayAgujero(page) && await page.$('.agujero-salir') !== null, 'el botón atrás pregunta antes de salir');
+    await page.click('[data-salir-si]');
+    await page.waitForFunction(() => !document.querySelector('.agujero-capa'), null, { timeout: 5000 }).catch(() => {});
+    check(!await hayAgujero(page), 'y con «Salir», sale');
+    // Y desde «???» del selector, también se entra
     await page.click('#seasonToggle');
     await page.click('.season-dropdown__item[data-season="26-27"]');
     await page.waitForSelector('.agujero-capa [data-ag-accion]');
     check(await page.evaluate(() => location.hash) === '#agujero', 'desde «???» del selector, otra vez el agujero');
-    await page.goBack();
-    await page.waitForFunction(() => !document.querySelector('.agujero-capa'), null, { timeout: 5000 }).catch(() => {});
-    check(!await hayAgujero(page), 'el botón atrás lo cierra');
   }
 
   /* ── 5. El admin ve los nombres ── */
@@ -259,6 +291,10 @@ try {
     check(await page.$('.vt-barra--si.es-ganador') !== null, 'la barra del SÍ, destacada');
     check((await sinNombres(page)).length === 0, 'sin nombres, también sin sesión');
     check(await page.$('[data-ag-accion]') === null, 'sin botón de votar');
+    await page.click('.agujero-cerrar');
+    await page.click('[data-salir-si]');
+    await page.waitForFunction(() => !document.querySelector('.agujero-capa'));
+    check(await texto(page, '#bannerAgujero .banner-t2__texto') === 'TEMPORADA 2Mira el resultado', 'cerrada: el banner dice «Mira el resultado»');
     await foto('10-cerrada', 3800);
   }
 

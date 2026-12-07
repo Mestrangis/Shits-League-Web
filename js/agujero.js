@@ -33,8 +33,8 @@ export function montarAgujero(raiz, op = {}) {
     W = raiz.clientWidth; H = raiz.clientHeight;
     cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    R = Math.min(W, H) * (op.fase === 'votacion' || op.resultadoHtml ? .13 : .17);
-    cx = W / 2; cy = H * (op.fase === 'votacion' || op.resultadoHtml ? .33 : .46);
+    R = Math.min(W, H) * (op.fase === 'votacion' ? .165 : op.resultadoHtml ? .13 : .17);
+    cx = W / 2; cy = H * (op.fase === 'votacion' ? .42 : op.resultadoHtml ? .33 : .46);
   }
   medir();
   const ro = new ResizeObserver(medir); ro.observe(raiz);
@@ -196,8 +196,8 @@ export function montarAgujero(raiz, op = {}) {
   const votacion = op.fase === 'votacion';
   ui.innerHTML = `
     <div class="ag-marca">???</div>
-    ${votacion ? `<div class="ag-voto">
-        <div class="ag-preg">${op.pregunta || '¿Temporada 2?'}</div>
+    ${votacion ? `<div class="ag-voto ag-voto--abajo">
+        <div class="ag-preg">Shits League · Temporada 2</div>
         <div class="ag-botones"><button class="ag-si" type="button" data-ag-accion>${op.sesion ? 'Entrar' : 'Iniciar sesión'}</button></div>
         <div class="ag-nota">${!op.sesion ? 'Si no tienes el código, pídeselo al Dictador (Marcos)' : op.votado ? 'Ya has votado. Entra para ver los resultados.' : ''}</div>
       </div>` : ''}

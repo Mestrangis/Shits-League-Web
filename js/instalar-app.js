@@ -305,20 +305,37 @@ function pintarTemporadaAdmin() {
   agujero.innerHTML = temporadaAgujero() ? htmlAgujeroAdmin() : '';
   document.querySelector('[data-admin-pistoletazo-caja]').innerHTML = `
     ${proxima || (anterior && !anterior.imagenes) ? '<h4 class="perfil-admin__subtitulo perfil-admin__subtitulo--aparte">Pistoletazo</h4>' : ''}
-    ${proxima ? `<button class="dialog-box__btn" type="button" data-admin-temporada="empezar">EMPEZAR LA ${nombreTemporadaAdmin(proxima).toUpperCase()}</button>` : ''}
-    ${anterior && !anterior.imagenes ? `<button class="dialog-box__btn dialog-box__btn--ghost" type="button" data-admin-temporada="deshacer">DESHACER: VOLVER A LA ${nombreTemporadaAdmin(anterior).toUpperCase()}</button>` : ''}`;
+    ${proxima ? `<button class="dialog-box__btn" type="button" data-admin-temporada="empezar">EMPEZAR LA ${nombreTemporadaAdmin(proxima).toUpperCase()}</button>
+      <p class="perfil-admin__nota">La ${nombreTemporadaAdmin(proxima)} pasa a ser la de todos y Rush se abre a todo el mundo. El agujero desaparece.</p>` : ''}
+    ${anterior && !anterior.imagenes ? `<button class="dialog-box__btn dialog-box__btn--ghost" type="button" data-admin-temporada="deshacer">DESHACER: VOLVER A LA ${nombreTemporadaAdmin(anterior).toUpperCase()}</button>
+      <p class="perfil-admin__nota">Vuelve a ser la de todos la ${nombreTemporadaAdmin(anterior)}, y Rush, solo para los beta.</p>` : ''}`;
 }
 
+// Cada fase: el botón, lo que hace y la confirmación
+const FASES_ADMIN = {
+  agujero: { boton: 'SOLO AGUJERO', estado: 'Solo agujero', linea: 'Se ve el agujero, pero nadie puede votar.',
+    pregunta: '¿Volver a solo agujero?', detalle: 'Nadie podrá votar. Los votos ya hechos se quedan.' },
+  votacion: { boton: 'ABRIR VOTACIÓN', estado: 'Votación abierta', linea: 'Todos ven el agujero al abrir la app y pueden votar. Se envía la notificación.',
+    pregunta: '¿Abrir la votación?', detalle: 'Todos verán el agujero al abrir la app y podrán votar. Se envía la notificación a todos.' },
+  cerrada: { boton: 'CERRAR Y MOSTRAR RESULTADO', estado: 'Votación cerrada', linea: 'Nadie más puede votar y todos ven el resultado.',
+    pregunta: '¿Cerrar la votación?', detalle: 'Nadie más podrá votar y todos verán el resultado.' },
+};
 function htmlAgujeroAdmin() {
-  const { fase, pregunta } = agujeroAjuste;
-  const opcion = (valor, texto) => `<option value="${valor}"${valor === fase ? ' selected' : ''}>${texto}</option>`;
-  return `<h4 class="perfil-admin__subtitulo">Temporada ???</h4>
-    <select class="dialog-box__input" data-admin-agujero-fase aria-label="Fase">
-      ${opcion('agujero', 'Agujero')}${opcion('votacion', 'Votación')}${opcion('cerrada', 'Cerrada')}
-    </select>
-    <input class="dialog-box__input" type="text" maxlength="120" data-admin-agujero-pregunta value="${escaparApp(pregunta)}" aria-label="Pregunta">
-    <button class="dialog-box__btn" type="button" data-admin-agujero-guardar>GUARDAR LA FASE</button>
-    <button class="dialog-box__btn dialog-box__btn--ghost" type="button" data-admin-agujero-prueba>PROBAR LA VOTACIÓN (NO CUENTA)</button>`;
+  const actual = agujeroAjuste.fase;
+  return `<h4 class="perfil-admin__subtitulo">Votación de la Temporada 2</h4>
+    <p class="perfil-admin__estado">Ahora: <b>${FASES_ADMIN[actual]?.estado ?? actual}</b></p>
+    ${Object.entries(FASES_ADMIN).map(([fase, f]) => `
+      <button class="dialog-box__btn${fase === 'votacion' ? '' : ' dialog-box__btn--ghost'}" type="button" data-admin-fase="${fase}"${fase === actual ? ' disabled' : ''}>${f.boton}</button>
+      <p class="perfil-admin__nota">${f.linea}</p>`).join('')}
+    <button class="dialog-box__btn dialog-box__btn--ghost" type="button" data-admin-agujero-prueba>PROBAR LA VOTACIÓN (NO CUENTA)</button>
+    <p class="perfil-admin__nota">El flujo entero en tu móvil; el voto no se envía.</p>`;
+}
+
+function pedirConfirmarFase(fase, salida) {
+  const f = FASES_ADMIN[fase];
+  salida.innerHTML = `<p><b>${f.pregunta}</b></p><p>${f.detalle}</p>
+    <button class="dialog-box__btn" type="button" data-admin-fase-si="${fase}">${f.boton}</button>
+    <button class="dialog-box__btn dialog-box__btn--ghost" type="button" data-admin-fase-no>CANCELAR</button>`;
 }
 
 // La guardada se pinta ya; la del servidor, una vez, al abrir el panel por primera vez
@@ -351,9 +368,9 @@ async function leerRecuentoAdmin({ ya = false } = {}) {
 }
 
 // Quien comprueba que eres admin es el servidor, con tu sesión de Rush, como el pistoletazo
-async function guardarAgujeroAdmin(salida) {
-  const fase = document.querySelector('[data-admin-agujero-fase]').value;
-  const pregunta = document.querySelector('[data-admin-agujero-pregunta]').value.trim();
+// La pregunta ya no se edita: la de la votación es fija (votacion-t2.js). El servidor la pide, y se manda la guardada
+async function guardarAgujeroAdmin(fase, salida) {
+  const pregunta = (agujeroAjuste.pregunta || AGUJERO_DEFECTO.pregunta).trim();
   salida.textContent = 'Un momento…';
   try {
     if (await rushReautenticar() !== 'ok') throw new Error('No se ha podido abrir tu sesión de Rush. Vuelve a entrar con tu código.');
@@ -544,7 +561,12 @@ function initInstalarApp() {
     if (paso) { abrirAlarma(paso.dataset.appPaso); return; }
     const salidaAdmin = () => document.querySelector('[data-admin-salida]');
     if (e.target.closest('[data-admin-agujero-prueba]')) { closeModal('sessionModal'); abrirAgujero(HASH_PRUEBA); return; }
-    if (e.target.closest('[data-admin-agujero-guardar]')) { guardarAgujeroAdmin(document.querySelector('[data-salida-de="agujero"]')); return; }
+    const salidaFase = () => document.querySelector('[data-salida-de="agujero"]');
+    const fase = e.target.closest('[data-admin-fase]');
+    if (fase) { pedirConfirmarFase(fase.dataset.adminFase, salidaFase()); return; }
+    const faseSi = e.target.closest('[data-admin-fase-si]');
+    if (faseSi) { guardarAgujeroAdmin(faseSi.dataset.adminFaseSi, salidaFase()); return; }
+    if (e.target.closest('[data-admin-fase-no]')) { salidaFase().innerHTML = ''; return; }
     const temporada = e.target.closest('[data-admin-temporada]');
     if (temporada) { pedirConfirmarTemporada(temporada.dataset.adminTemporada, salidaAdmin()); return; }
     const si = e.target.closest('[data-admin-si]');

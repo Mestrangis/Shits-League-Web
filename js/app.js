@@ -237,6 +237,7 @@ function initHero() {
   // Un arrastre en «Pendientes» no se corta: lo nuevo se pinta con el siguiente refresco
   if (el.querySelector('.voto-card.is-dragging')) return;
   el.innerHTML = renderHeroSection(STATE.jornadas);
+  pintarBannerAgujero();
   pintarAvisoApp();
   pendientesPila = pendientesMvp = null;
   actualizarPendientes();
