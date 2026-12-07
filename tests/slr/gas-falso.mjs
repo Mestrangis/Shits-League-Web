@@ -25,6 +25,7 @@ export function dia(desplazamiento = 0) {
 // opciones: otra: { id, hojas } la hoja de la 26/27; enCurso: lo que responde Supabase
 // eventos: los del calendario, { id, inicio (ms), lugar }; sinCalendario: sin acceso a él
 export function crearGas(principal, { otra = null, enCurso = null, eventos = [], sinCalendario = false } = {}) {
+  const formatos = {};
   const libroDe = hojas => {
   const hoja = nombre => ({
     getDataRange: () => ({
@@ -32,14 +33,17 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
       getDisplayValues: () => hojas[nombre].map(f => f.map(String)),
     }),
     getMaxRows: () => 1000,
+    getLastRow: () => hojas[nombre].length,
     getRange: (f, c) => ({
       setValue: v => {
         while (hojas[nombre].length < f) hojas[nombre].push([]);
         hojas[nombre][f - 1][c - 1] = String(v);
       },
       setValues: filas => filas.forEach((r, i) => r.forEach((v, k) => { hojas[nombre][f - 1 + i][c - 1 + k] = String(v); })),
-      setNumberFormat() {},
+      // El formato de cada celda, para comprobar que las fechas van como texto ('@')
+      setNumberFormat: formato => { formatos[`${nombre}!${f},${c}`] = formato; },
     }),
+    deleteRow: f => { hojas[nombre].splice(f - 1, 1); },
     insertColumnBefore: () => { hojas[nombre].forEach(f => f.unshift('')); },
     appendRow: valores => { hojas[nombre].push(valores.map(String)); },
   });
@@ -106,6 +110,7 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
   const doPost = contexto.doPost;
   return {
     hojas: principal,
+    formatos,
     estado,
     envios,
     avisos: ms => contexto.ejecutarAvisos(ms),

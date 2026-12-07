@@ -47,7 +47,8 @@ function doPost(e) {
     if (body.action === 'estadoDispositivo') return json(estadoDispositivo(body));
     if (body.action === 'votarAgujero') return json(votarAgujero(body));
     if (body.action === 'agujeroEstado') return json(agujeroEstado(body));
-    if (['listaDispositivos', 'notificacionPrueba', 'simulacroAvisos', 'agujeroRecuento', 'avisarAgujero', 'enviarNotificacionAdmin', 'ultimosAvisos'].includes(body.action)) {
+    if (['listaDispositivos', 'notificacionPrueba', 'simulacroAvisos', 'agujeroRecuento', 'avisarAgujero', 'enviarNotificacionAdmin', 'ultimosAvisos',
+      'partidosAdmin', 'guardarPartido', 'borrarPartido', 'proponerFecha', 'quitarFecha'].includes(body.action)) {
       const admin = adminDe(body);
       if (!admin) return json({ ok: false, error: 'Solo para el admin' });
       if (body.action === 'listaDispositivos') return json(listaDispositivos());
@@ -56,6 +57,11 @@ function doPost(e) {
       if (body.action === 'avisarAgujero') return json(avisarAgujero());
       if (body.action === 'enviarNotificacionAdmin') return json(enviarNotificacionAdmin(admin, body));
       if (body.action === 'ultimosAvisos') return json({ ok: true, avisos: ultimosAvisos() });
+      if (body.action === 'partidosAdmin') return json(partidosAdmin(body));
+      if (body.action === 'guardarPartido') return json(guardarPartido(body));
+      if (body.action === 'borrarPartido') return json(borrarPartido(body));
+      if (body.action === 'proponerFecha') return json(proponerFecha(body));
+      if (body.action === 'quitarFecha') return json(quitarFecha(body));
       return json(ejecutarAvisos(Date.now(), true));
     }
     return json({ ok: false, error: 'Acción desconocida' });
@@ -416,6 +422,235 @@ function notificacionPrueba(admin) {
   const r = enviarNotificacion({ a: [admin], cuerpo: 'Notificación de prueba: te llegan bien.', url: '#inicio' });
   if (!r.ok) return { ok: false, error: r.error };
   return r.id ? { ok: true, mensaje: 'Enviada' } : { ok: false, error: 'OneSignal no conoce ningún móvil tuyo suscrito' };
+}
+
+/* ── Partidos desde el portal de admin ───────────────────────────────────── */
+// La sección «Partidos» de admin.html escribe aquí en la hoja de la temporada en curso, con el
+// mismo formato que lee la app (js/sheets.js): fechas y horas como texto (AAAA-MM-DD, HH:MM),
+// nombres separados por comas sin espacios, goles y asistencias «Nombre:n» y amistoso TRUE o
+// FALSE, también como texto. Sin puntos: la puntuación la calcula la app. Solo el admin (adminDe).
+// Los avisos (nueva fecha, resultado, MVP, resumen) no se envían aquí: salen solos en la
+// siguiente pasada de comprobarAvisos, como si se hubiera escrito a mano en la hoja.
+const COLUMNAS_JORNADA = ['numero', 'fecha', 'local', 'goles_local', 'visitante', 'goles_visitante', 'jugadores_local', 'capitan_local',
+  'jugadores_visitante', 'capitan_visitante', 'goleadores', 'asistentes', 'mensaje', 'video_url', 'amistoso', 'imagen_url'];
+const COLUMNAS_VOTACION = ['id', 'fecha', 'hora', 'lugar', 'imagen_url', 'jugadores_si', 'jugadores_no'];
+const COLUMNAS_NUMERO = ['numero', 'goles_local', 'goles_visitante', 'id'];
+const ULTIMA_VOTACION = 'portal:ultimaVotacion:';   // + temporada: el último id dado (no se reutiliza al quitar una)
+
+// Una pestaña de la temporada en curso, con sus filas (los valores como se ven) y su número de fila
+function hojaDelPortal(body, nombre, columnas) {
+  const id = body.temporada;
+  if (!id || !HOJAS[id]) return { error: 'Esa temporada aún no tiene hoja' };
+  const curso = temporadaEnCurso();
+  if (curso && curso !== id) return { error: 'Solo se puede cambiar la temporada en curso. Recarga el portal.' };
+  const libro = SpreadsheetApp.openById(HOJAS[id]);
+  const sh = libro.getSheetByName(nombre);
+  if (!sh) return { error: `La hoja no tiene la pestaña ${nombre}` };
+  const valores = sh.getDataRange().getDisplayValues();
+  const head = (valores[0] || []).map(h => String(h).trim());
+  const falta = columnas.filter(c => !head.includes(c));
+  if (falta.length) return { error: `Faltan columnas en ${nombre}: ${falta.join(', ')}` };
+  const filas = valores.slice(1).map((f, i) => ({ fila: i + 2, ...Object.fromEntries(head.map((h, k) => [h, String(f[k] ?? '').trim()])) }))
+    .filter(f => head.some(h => f[h] !== ''));
+  return { libro, sh, head, filas };
+}
+
+// Escribe celda a celda solo las columnas dadas (el mvp y las columnas de más se quedan como
+// estaban). Lo que no es un número, como texto: así Sheets no convierte la fecha ni la hora.
+function escribirFila(sh, head, fila, valores) {
+  head.forEach((h, i) => {
+    if (!(h in valores)) return;
+    const celda = sh.getRange(fila, i + 1);
+    if (!COLUMNAS_NUMERO.includes(h)) celda.setNumberFormat('@');
+    celda.setValue(valores[h]);
+  });
+}
+
+const hoyMadrid = () => Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd');
+// Una fecha AAAA-MM-DD que existe; '' si no
+function fechaExacta(valor) {
+  const s = String(valor ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+  const d = new Date(s + 'T12:00:00Z');
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s ? s : '';
+}
+// Sin comas ni dos puntos (separan los nombres y los goles) y sin «=» delante (sería una fórmula)
+const nombreLimpio = s => String(s ?? '').replace(/[,:\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[=+]+/, '').trim().slice(0, 40);
+const textoLimpio = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().replace(/^[=+]+/, '').trim().slice(0, max);
+const enteroEntre = (v, min, max) => { const n = Number(v); return v !== '' && v !== null && Number.isInteger(n) && n >= min && n <= max ? n : null; };
+const enlaceValido = s => s === '' || /^https:\/\/\S+$/i.test(s);
+const esAmistoso = j => String(j.amistoso).toUpperCase() === 'TRUE';
+
+// Lo que necesita el portal: los partidos, las fechas propuestas con su recuento y la jornada que toca
+function partidosAdmin(body) {
+  const J = hojaDelPortal(body, 'Jornadas', COLUMNAS_JORNADA);
+  if (J.error) return { ok: false, error: J.error };
+  const V = hojaDelPortal(body, 'Votaciones', COLUMNAS_VOTACION);
+  if (V.error) return { ok: false, error: V.error };
+  const shJ = J.libro.getSheetByName('Jugadores');
+  const login = resolvedorDeLogin(shJ ? filasDe(shJ) : []);
+  const unicos = l => { const m = new Map(); l.map(n => login(n) || n).forEach(n => { if (!m.has(claveNombre(n))) m.set(claveNombre(n), n); }); return [...m.values()]; };
+  const hoy = hoyMadrid();
+  const votaciones = V.filas.filter(v => v.id).map(v => {
+    const si = unicos(listaNombres(v.jugadores_si)), no = unicos(listaNombres(v.jugadores_no));
+    const votaron = new Set([...si, ...no].map(claveNombre));
+    const fecha = normalizarFecha(v.fecha) || v.fecha;
+    return { fila: v.fila, id: v.id, fecha, hora: v.hora, lugar: v.lugar, imagen_url: v.imagen_url, si, no,
+      faltan: todosLosJugadores().filter(n => !votaron.has(claveNombre(n))), pasada: fecha < hoy };
+  });
+  const jornadas = J.filas.map(j => ({ ...Object.fromEntries([...COLUMNAS_JORNADA, 'mvp'].map(c => [c, j[c] ?? ''])),
+    fila: j.fila, fecha: normalizarFecha(j.fecha) || j.fecha, amistoso: esAmistoso(j) ? 'TRUE' : 'FALSE' }));
+  const siguienteNumero = 1 + Math.max(0, ...jornadas.filter(j => !esAmistoso(j)).map(j => parseInt(j.numero, 10) || 0));
+  return { ok: true, temporada: body.temporada, jornadas, votaciones, siguienteNumero, cuentas: todosLosJugadores() };
+}
+
+// La fila de Jornadas a partir de lo que manda el portal; { error } si algo no cuadra.
+// p: { amistoso, numero, fecha, goles_local, goles_visitante, mensaje, video_url, imagen_url,
+//      local: { nombre, capitan, jugadores: [{ nombre, goles, asistencias }] }, visitante: { … } }
+function construirPartido(p, filas, editada) {
+  if (!p || typeof p !== 'object') return { error: 'Faltan los datos del partido' };
+  const fecha = fechaExacta(p.fecha);
+  if (!fecha) return { error: 'Falta la fecha (AAAA-MM-DD)' };
+  const amistoso = p.amistoso === true;
+  const otras = filas.filter(f => f.fila !== editada);
+  if (otras.some(f => normalizarFecha(f.fecha) === fecha)) return { error: `Ya hay un partido apuntado el ${fecha}` };
+  let numero = '';
+  if (!amistoso) {
+    numero = enteroEntre(p.numero, 1, 999);
+    if (numero === null) return { error: 'Falta el número de jornada' };
+    if (otras.some(f => !esAmistoso(f) && parseInt(f.numero, 10) === numero)) return { error: `Ya hay una Jornada ${numero}` };
+  }
+  const vistos = new Set(), equipos = {};
+  for (const lado of ['local', 'visitante']) {
+    const e = p[lado] && typeof p[lado] === 'object' ? p[lado] : {};
+    const quien = lado === 'local' ? 'Verdes' : 'Negros';
+    const jugadores = [];
+    for (const x of Array.isArray(e.jugadores) ? e.jugadores : []) {
+      const nombre = nombreLimpio(x && x.nombre);
+      if (!nombre) continue;
+      if (vistos.has(claveNombre(nombre))) return { error: `${nombre} está apuntado dos veces` };
+      vistos.add(claveNombre(nombre));
+      const goles = enteroEntre(x.goles ?? 0, 0, 50), asistencias = enteroEntre(x.asistencias ?? 0, 0, 50);
+      if (goles === null || asistencias === null) return { error: `Los goles o las asistencias de ${nombre} no son un número` };
+      jugadores.push({ nombre, goles, asistencias });
+    }
+    if (!jugadores.length) return { error: `Faltan los jugadores de los ${quien}` };
+    const capitan = nombreLimpio(e.capitan);
+    if (capitan && !jugadores.some(j => j.nombre === capitan)) return { error: `El capitán de los ${quien} (${capitan}) no juega con ellos` };
+    const goles = enteroEntre(p['goles_' + lado], 0, 99);
+    if (goles === null) return { error: `Falta el resultado de los ${quien}` };
+    equipos[lado] = { nombre: nombreLimpio(e.nombre) || capitan || quien, capitan, jugadores, goles, quien };
+  }
+  const mensaje = textoLimpio(p.mensaje, 500);
+  const video_url = String(p.video_url ?? '').trim(), imagen_url = String(p.imagen_url ?? '').trim();
+  if (!enlaceValido(video_url)) return { error: 'El enlace del vídeo tiene que empezar por https://' };
+  if (!enlaceValido(imagen_url)) return { error: 'El enlace de la imagen tiene que empezar por https://' };
+  const todos = [...equipos.local.jugadores, ...equipos.visitante.jugadores];
+  const pares = c => todos.filter(j => j[c] > 0).map(j => `${j.nombre}:${j[c]}`).join(',');
+  const { local: L, visitante: V } = equipos;
+  const valores = {
+    numero, fecha, local: L.nombre, goles_local: L.goles, visitante: V.nombre, goles_visitante: V.goles,
+    jugadores_local: L.jugadores.map(j => j.nombre).join(','), capitan_local: L.capitan,
+    jugadores_visitante: V.jugadores.map(j => j.nombre).join(','), capitan_visitante: V.capitan,
+    goleadores: pares('goles'), asistentes: pares('asistencias'), mensaje, video_url, amistoso: amistoso ? 'TRUE' : 'FALSE', imagen_url,
+  };
+  const avisos = [];
+  [L, V].forEach(e => {
+    const suma = e.jugadores.reduce((s, j) => s + j.goles, 0);
+    if (suma !== e.goles) avisos.push(`Los goles apuntados de los ${e.quien} suman ${suma} y su resultado es ${e.goles} (¿algún gol en propia?)`);
+  });
+  if (!amistoso && (!L.capitan || !V.capitan)) avisos.push('Falta algún capitán: en la liga, los capitanes puntúan distinto');
+  return { valores, avisos };
+}
+
+// La fila que se va a cambiar sigue siendo la que vio el portal
+const mismaFila = (f, antes) => !!f && !!antes && (normalizarFecha(f.fecha) || f.fecha) === String(antes.fecha ?? '') && String(f.numero ?? '') === String(antes.numero ?? '');
+
+// guardar: false → solo la vista previa, la fila tal como quedará en la hoja
+function guardarPartido(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const J = hojaDelPortal(body, 'Jornadas', COLUMNAS_JORNADA);
+    if (J.error) return { ok: false, error: J.error };
+    let antes = null;
+    if (body.fila) {
+      antes = J.filas.find(f => f.fila === Number(body.fila));
+      if (!mismaFila(antes, body.antes)) return { ok: false, error: 'Ese partido ha cambiado en la hoja. Vuelve a cargar la lista.' };
+    }
+    const r = construirPartido(body.partido, J.filas, antes ? antes.fila : null);
+    if (r.error) return { ok: false, error: r.error };
+    const v = r.valores;
+    if (!body.guardar) {
+      const avisos = r.avisos.slice();
+      const nuevoResultado = !antes || (normalizarFecha(antes.fecha) || antes.fecha) !== v.fecha || esAmistoso(antes) !== (v.amistoso === 'TRUE');
+      if (nuevoResultado && v.amistoso !== 'TRUE') avisos.push('Al guardarlo, en la siguiente pasada de los avisos (cada 15 minutos; de noche, a las 9:00) se avisa a todos del resultado y se abre la votación del MVP.');
+      if (v.video_url && (!antes || !antes.video_url)) avisos.push('Con el vídeo, también se avisa a todos de que ya está el resumen.');
+      return { ok: true, cabecera: J.head, fila: J.head.map(h => (h in v ? String(v[h]) : antes ? String(antes[h] ?? '') : '')), avisos, nueva: !antes };
+    }
+    escribirFila(J.sh, J.head, antes ? antes.fila : J.sh.getLastRow() + 1, v);
+    return { ok: true, mensaje: antes ? 'Partido cambiado en la hoja.' : 'Partido apuntado en la hoja.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function borrarPartido(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const J = hojaDelPortal(body, 'Jornadas', COLUMNAS_JORNADA);
+    if (J.error) return { ok: false, error: J.error };
+    const f = J.filas.find(x => x.fila === Number(body.fila));
+    if (!mismaFila(f, body.antes)) return { ok: false, error: 'Ese partido ha cambiado en la hoja. Vuelve a cargar la lista.' };
+    J.sh.deleteRow(f.fila);
+    return { ok: true, mensaje: 'Partido borrado de la hoja.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Una fecha nueva en Votaciones (sale como tarjeta en la app). El id, uno que no se haya usado
+// nunca en la temporada: los avisos y los votos de la app van por id
+function proponerFecha(body) {
+  const fecha = fechaExacta(body.fecha);
+  if (!fecha) return { ok: false, error: 'Falta la fecha' };
+  if (fecha < hoyMadrid()) return { ok: false, error: 'Esa fecha ya ha pasado' };
+  const hora = String(body.hora ?? '').trim();
+  if (hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return { ok: false, error: 'La hora tiene que ser HH:MM' };
+  const lugar = textoLimpio(body.lugar, 60);
+  const imagen_url = String(body.imagen_url ?? '').trim();
+  if (!enlaceValido(imagen_url)) return { ok: false, error: 'El enlace de la imagen tiene que empezar por https://' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const V = hojaDelPortal(body, 'Votaciones', COLUMNAS_VOTACION);
+    if (V.error) return { ok: false, error: V.error };
+    if (V.filas.some(v => normalizarFecha(v.fecha) === fecha && String(v.hora) === hora)) return { ok: false, error: 'Esa fecha ya está propuesta' };
+    const props = PropertiesService.getScriptProperties();
+    const clave = ULTIMA_VOTACION + body.temporada;
+    const id = 1 + Math.max(Number(props.getProperty(clave)) || 0, ...V.filas.map(v => parseInt(v.id, 10) || 0));
+    escribirFila(V.sh, V.head, V.sh.getLastRow() + 1, { id, fecha, hora, lugar, imagen_url, jugadores_si: '', jugadores_no: '' });
+    props.setProperty(clave, String(id));
+    return { ok: true, id, mensaje: 'Fecha propuesta. Ya sale en la app.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function quitarFecha(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const V = hojaDelPortal(body, 'Votaciones', COLUMNAS_VOTACION);
+    if (V.error) return { ok: false, error: V.error };
+    const v = V.filas.find(x => x.fila === Number(body.fila));
+    if (!v || String(v.id) !== String(body.id)) return { ok: false, error: 'Esa fecha ha cambiado en la hoja. Vuelve a cargar la lista.' };
+    V.sh.deleteRow(v.fila);
+    return { ok: true, mensaje: 'Fecha quitada.' };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ── La votación del agujero (temporada «???») ───────────────────────────────────────── */

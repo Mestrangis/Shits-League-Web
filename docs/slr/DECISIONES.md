@@ -2471,6 +2471,15 @@ Con `rendimiento-liga.mjs` (412×915, CPU ×4, «4G lenta», 3 pasadas), la vers
 - **`herramientas/precarga.mjs` incluye `ajustes.js`:** así entra en `version.json`, y cambiarlo es una versión nueva que llega sola a los móviles. No hace falta subir `CACHE_NAME`.
 - **Las temporadas nuevas también van en `HOJAS` de `apps-script/votos.gs`:** el script no puede leer `ajustes.js`.
 
+## Shits League: partidos desde el portal de admin
+
+- **La hoja sigue siendo la fuente de la verdad.** La sección «Partidos» (`js/admin-partidos.js`) solo prepara; escribe el Apps Script (`partidosAdmin`, `guardarPartido`, `borrarPartido`, `proponerFecha`, `quitarFecha` en `votos.gs`), solo para el admin (`adminDe`) y solo en la temporada en curso.
+- **El formato, el de siempre:** fecha y hora como texto (formato `@`, para que Sheets no las convierta), nombres separados por comas sin espacios, «Nombre:n» en goleadores y asistentes, amistoso `TRUE`/`FALSE` como texto. Se escribe celda a celda: el `mvp` y las columnas de más no se tocan. Nombres sin comas, dos puntos ni `=` delante.
+- **Equipos:** Verdes (local) y Negros (visitante). En `local`/`visitante` va el nombre que se escriba; si no, el del capitán (como en las filas de antes); si no, «Verdes»/«Negros». El resultado sale de los goles de cada uno, salvo que se corrija a mano (goles en propia). Sin puntos.
+- **Vista previa del servidor:** «Revisar» manda lo mismo que «Guardar» sin escribir y enseña la fila tal cual. Editar y borrar comprueban que la fila sigue siendo la que se vio (fecha y número); si no, no se toca.
+- **Fechas propuestas:** el id nuevo no se reutiliza nunca (propiedad `portal:ultimaVotacion:<temporada>`), porque los avisos y los votos de la app van por id. El aviso «Nueva votación de asistencia» ya lo daba `comprobarAvisos`: no hay otro.
+- **Imágenes:** subida directa a Cloudinary con un preset sin firma (`cloudinary` en `ajustes.js`, público). Si no hay preset, se pega el enlace.
+
 ## Shits League: portal de admin y ajustes.js ordenado
 
 - **El panel de admin es una página aparte (`admin.html`, `js/admin.js`, `css/admin.css`),** pensada para el ordenador y sobria. En el perfil solo queda el botón «Portal de admin». Reutiliza `js/cuentas.js` (Usuarios) y `js/push.js` (diagnóstico). No carga la app: lo que necesita de ella (la sesión de Rush, postScript) lo da `admin.js`. Los permisos, los de siempre, en el servidor.

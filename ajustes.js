@@ -112,6 +112,13 @@ var AJUSTES = {
      también en CALENDARIO_ID de apps-script/votos.gs (los avisos de partidos salen de ahí).  */
   calendario: '38a5afd4c120a661ffbf3e4392af235b395891931485fb16ebca3e152524e5c0@group.calendar.google.com',
 
+  /* ── SUBIR IMÁGENES ──────────────────────────────────────────────────────
+     Dónde sube el portal de admin (Partidos) las fotos de los partidos y de las fechas: tu
+     Cloudinary. nube: el «cloud name»; preset: un «upload preset» sin firma (Unsigned) creado
+     en Cloudinary con este mismo nombre. Los dos son públicos: no hay ninguna clave aquí.
+     Con preset: '' no se sube nada y se pega el enlace a mano.  */
+  cloudinary: { nube: 'dnd3g3zgm', preset: 'shits-league-portal' },
+
   /* ── ADMINS ──────────────────────────────────────────────────────────────
      A quién se le enseña en su perfil el botón «Portal de admin». Esto solo lo enseña: lo que
      da permiso de verdad lo comprueba el servidor (Supabase y HUELLAS_ADMIN en apps-script/votos.gs).

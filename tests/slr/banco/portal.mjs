@@ -106,7 +106,7 @@ try {
   {
     const { page } = P;
     const menu = await page.$$eval('[data-pa-ir]', b => b.map(x => x.textContent));
-    check(menu.join() === 'Temporada,Usuarios,Notificaciones', 'secciones: Temporada, Usuarios y Notificaciones', menu.join());
+    check(menu.join() === 'Temporada,Partidos,Usuarios,Notificaciones', 'secciones: Temporada, Partidos, Usuarios y Notificaciones', menu.join());
     const lados = await page.evaluate(() => { const m = document.querySelector('.pa-menu').getBoundingClientRect(), p = document.querySelector('.pa-main').getBoundingClientRect(); return m.right <= p.left + 1; });
     check(lados, 'en el ordenador, la barra lateral a la izquierda');
 

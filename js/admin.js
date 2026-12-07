@@ -1,9 +1,10 @@
 /* ═══════════════════════════════════════════════
    SHITS LEAGUE — admin.js (el portal de admin, admin.html)
    Página aparte de la app, pensada para el ordenador (en el móvil, las secciones van en
-   pestañas arriba). Tres secciones:
+   pestañas arriba). Cuatro secciones:
    · Temporada: la votación de la Temporada 2 (fases, recuento con nombres, modo prueba) y el
      pistoletazo.
+   · Partidos: fechas propuestas y partidos jugados, en la hoja (js/admin-partidos.js).
    · Usuarios: las cuentas (js/cuentas.js).
    · Notificaciones: enviar una, los próximos avisos automáticos, los últimos enviados, quién
      tiene la app y el diagnóstico de este dispositivo.
@@ -77,6 +78,7 @@ function pintarPerfilAdmin() { if (seccionActual === 'notificaciones') pintarDia
 /* ── El esqueleto ────────────────────────────────────────────────────────── */
 const SECCIONES = [
   { id: 'temporada', titulo: 'Temporada' },
+  { id: 'partidos', titulo: 'Partidos' },
   { id: 'usuarios', titulo: 'Usuarios' },
   { id: 'notificaciones', titulo: 'Notificaciones' },
 ];
@@ -350,6 +352,7 @@ const PINTAR = {
       });
     },
   },
+  partidos: SECCION_PARTIDOS,
   usuarios: {
     html: () => tarjeta('Cuentas', `${nota('Quién puede entrar en la app. El código no se guarda nunca: solo su huella.')}<div data-admin-usuarios></div>`),
     despues: () => { pintarUsuariosAdmin(); pedirCuentas().then(l => { if (l && seccionActual === 'usuarios') pintarUsuariosAdmin(); }); },
@@ -423,6 +426,7 @@ function initPortal() {
     enviarNotificacion(e.target);
   });
   initCuentas();
+  initPartidos();
   initPush();
   pedirCuentas();
   let inicial = location.hash.slice(1);

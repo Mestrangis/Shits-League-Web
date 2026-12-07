@@ -57,6 +57,7 @@ const AJUSTES_POR_DEFECTO = {
     { nombre: 'Víctor',   huella: '327bef5f4505da8ef5b97fed057a33a6c4376efc9b07daee6086cbe69f202af7', foto: '' },
   ],
   inicio: { tusPartidosALaVista: 5, segundosCarrusel: 5 },
+  cloudinary: { nube: 'dnd3g3zgm', preset: 'shits-league-portal' },
   videoDestacado: null,
   videoAgujero: null,
   calendario: '38a5afd4c120a661ffbf3e4392af235b395891931485fb16ebca3e152524e5c0@group.calendar.google.com',
@@ -203,6 +204,8 @@ function leerAjustes(escritos, defecto, avisar) {
     usuarios: lista('usuarios', usuario, 'huella'),
     textos: grupo('textos', esTexto, 'está vacío'),
     inicio: grupo('inicio', v => noNegativo(v) && v >= 1, 'tiene que ser un número, 1 o más'),
+    // Vacío es «sin subir fotos desde el portal»
+    cloudinary: grupo('cloudinary', v => typeof v === 'string', 'tiene que ir entre comillas'),
     videoDestacado: video && { titulo: video.titulo.trim(), url: video.url.trim() },
     videoAgujero: videoAgujero && { url: videoAgujero.url.trim() },
     calendario: calendario.trim(),

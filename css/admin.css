@@ -101,6 +101,78 @@ body { margin: 0; background: var(--pa-fondo); color: var(--pa-texto); font: 15p
 .perfil-admin__salida { font-size: 14px; }
 .perfil-admin__salida:not(:empty) { margin-top: 8px; }
 
+/* Partidos (js/admin-partidos.js) */
+.pa-boton--peligro { background: var(--pa-mal); border-color: var(--pa-mal); color: #fff; }
+.pa-boton--peligro:hover { background: #8f1c13; border-color: #8f1c13; }
+.pp-h3 { margin: 18px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--pa-suave); }
+.pp-error { margin: 8px 0 0; color: var(--pa-mal); font-weight: 600; }
+.pp-campo { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.pp-proponer, .pp-cabeza { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
+.pp-proponer label, .pp-cabeza label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.pp-proponer input, .pp-cabeza input, .pp-invitado input, .pp-imagen input[type="url"], .pp-extras input, .pp-equipo__nombre input {
+  padding: 7px 9px; border: 1px solid var(--pa-borde); border-radius: 8px; font: inherit; font-weight: 400; background: #fff; }
+.pp-cabeza input[type="number"] { width: 6em; }
+.pp-imagen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 400; }
+.pp-imagen input[type="url"] { flex: 1 1 220px; min-width: 0; }
+.pp-miniatura { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--pa-borde); }
+.pp-tabla-caja { overflow-x: auto; }
+.pp-fechas td { vertical-align: middle; }
+.pp-n { font-variant-numeric: tabular-nums; }
+.pp-n--si { color: var(--pa-acento); }
+.pp-n--no { color: var(--pa-mal); }
+.pp-nombres { display: block; color: var(--pa-suave); font-size: 12px; }
+.pp-botones { white-space: nowrap; text-align: right; }
+.pa-tabla tr.es-editando td { background: var(--pa-acento-suave); }
+
+.pp-banquillo { display: flex; flex-wrap: wrap; gap: 6px; min-height: 48px; padding: 8px; border: 1px dashed var(--pa-borde); border-radius: 10px; background: var(--pa-fondo); }
+.pp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border: 1px solid var(--pa-borde); border-radius: 999px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: grab; }
+.pp-chip:hover { border-color: var(--pa-acento); }
+.pp-chip .avatar { width: 30px; height: 30px; font-size: 13px; }
+.pp-invitado { display: flex; gap: 8px; margin: 8px 0 12px; }
+.pp-invitado input { flex: 0 1 220px; }
+
+.pp-equipos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pp-equipo { padding: 10px; border: 2px solid var(--pa-borde); border-radius: 12px; background: #fff; }
+.pp-equipo--local { border-top: 6px solid #1FE065; }
+.pp-equipo--visitante { border-top: 6px solid #17201b; }
+.pp-equipo.is-activo { border-color: var(--pa-acento); border-top-width: 6px; box-shadow: 0 0 0 3px var(--pa-acento-suave); }
+.pp-equipo--visitante.is-activo { border-top-color: #17201b; }
+.pp-banquillo.is-encima, .pp-equipo.is-encima { outline: 3px dashed var(--pa-acento); outline-offset: 2px; }
+.pp-equipo__cabeza { display: flex; align-items: center; gap: 10px; }
+.pp-equipo__titulo { padding: 4px 10px; border: 1px solid var(--pa-borde); border-radius: 8px; background: #fff; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+.pp-equipo.is-activo .pp-equipo__titulo { background: var(--pa-acento); border-color: var(--pa-acento); color: #fff; }
+.pp-equipo__pista { color: var(--pa-suave); font-size: 12px; }
+.pp-equipo__goles { margin-left: auto; font-size: 28px; font-variant-numeric: tabular-nums; }
+.pp-equipo__nombre { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--pa-suave); font-size: 13px; }
+.pp-equipo__nombre input { flex: 1; min-width: 0; padding: 5px 8px; }
+.pp-jugadores { list-style: none; margin: 0; padding: 0; }
+.pp-jugador { display: grid; grid-template-columns: 30px minmax(0, 1fr) 26px auto auto 26px 26px; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--pa-borde); cursor: grab; }
+.pp-jugador--cabeza { padding: 2px 0; border-top: 0; color: var(--pa-suave); font-size: 11px; cursor: default; }
+.pp-jugador--cabeza span:nth-child(3), .pp-jugador--cabeza span:nth-child(4), .pp-jugador--cabeza span:nth-child(5) { text-align: center; }
+.pp-jugador .avatar { width: 30px; height: 30px; font-size: 13px; }
+.pp-jugador__nombre { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-vacio { padding: 14px 0; color: var(--pa-suave); font-size: 13px; text-align: center; }
+.pp-cap { width: 26px; height: 26px; padding: 0; border: 1px solid var(--pa-borde); border-radius: 50%; background: #fff; color: var(--pa-suave); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.pp-cap.is-on { background: #f0c36b; border-color: #d9a43a; color: #17201b; }
+.pp-contador { display: inline-flex; align-items: center; gap: 3px; }
+.pp-contador button { width: 26px; height: 26px; padding: 0; border: 1px solid var(--pa-borde); border-radius: 6px; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.pp-contador button:disabled { opacity: .35; cursor: default; }
+.pp-contador b { min-width: 1.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.pp-icono { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--pa-suave); font-size: 16px; cursor: pointer; }
+.pp-icono:hover { background: var(--pa-fondo); color: var(--pa-texto); }
+
+.pp-resultado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-weight: 700; }
+.pp-resultado input { width: 4.2em; padding: 6px 8px; border: 1px solid var(--pa-borde); border-radius: 8px; font: inherit; font-size: 20px; text-align: center; }
+.pp-resultado input:disabled { background: var(--pa-fondo); color: var(--pa-texto); }
+.pp-manual { display: flex; align-items: center; gap: 6px; margin-left: 12px; font-weight: 400; font-size: 14px; }
+.pp-extras { max-width: none; margin-top: 14px; }
+.pp-acciones { margin-top: 14px; }
+.pp-previa__tabla { overflow-x: auto; margin-bottom: 10px; background: #fff; border: 1px solid var(--pa-borde); border-radius: 8px; }
+.pp-fila-hoja { font-size: 12px; }
+.pp-fila-hoja th { white-space: nowrap; text-transform: none; letter-spacing: 0; font-family: ui-monospace, Consolas, monospace; }
+.pp-fila-hoja td { white-space: nowrap; font-family: ui-monospace, Consolas, monospace; }
+.pp-avisos { margin: 0 0 10px; padding-left: 18px; font-size: 14px; }
+
 /* Móvil: las secciones, en pestañas arriba */
 @media (max-width: 720px) {
   .pa { grid-template-columns: minmax(0, 1fr); }
@@ -114,4 +186,12 @@ body { margin: 0; background: var(--pa-fondo); color: var(--pa-texto); font: 15p
   .pa-tabla { font-size: 13px; }
   .pa-tabla th, .pa-tabla td { padding: 6px 6px; }
   .pa-tabla--datos th { width: 40%; }
+  .pp-equipos { grid-template-columns: minmax(0, 1fr); }
+  /* Cada jugador en dos líneas: foto, nombre, C, ⇄ y ×; debajo, goles y asistencias con su nombre */
+  .pp-jugador { grid-template-columns: 30px minmax(0, 1fr) 26px 26px 26px; }
+  .pp-jugador--cabeza { display: none; }
+  .pp-jugador > .pp-contador { grid-row: 2; grid-column: 2; }
+  .pp-jugador > .pp-contador + .pp-contador { grid-column: 3 / span 3; justify-self: end; }
+  .pp-contador::before { content: attr(title); margin-right: 4px; color: var(--pa-suave); font-size: 12px; }
+  .pp-manual { margin-left: 0; }
 }
