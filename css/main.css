@@ -2060,6 +2060,20 @@ details.mvp-fila[open] > summary .mvp-fila__puntos::after { content: ' ▴'; }
 .perfil-admin__cuerpo > .dialog-box__btn:first-child { margin-top: 0; }
 .perfil-admin__nota { margin: .4rem 0 0; font-size: 12px; line-height: 1.4; color: #9DC4AD; }
 .perfil-admin__estado { margin: 0 0 .2rem; font-size: 14px; color: #9DC4AD; }
+/* Usuarios */
+.cuentas-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cuentas-lista li { padding: 8px 10px; border-radius: 10px; background: rgba(14,32,22,.8); }
+.cuentas-lista__fila { display: flex; align-items: center; gap: 10px; }
+.cuentas-lista__foto { flex: none; width: 34px; height: 34px; font-size: 14px; }
+.cuentas-lista__fila b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #E8FBEF; }
+.cuentas-lista__acciones { display: flex; flex: none; gap: 4px; }
+.cuentas-btn { padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(31,224,101,.35); background: none; color: var(--verde); font-size: 11px; font-weight: 700; cursor: pointer; }
+.cuentas-btn--mal { border-color: rgba(255,90,90,.45); color: #ff8a8a; }
+.cuentas-lista__salida { font-size: 13px; color: #9DC4AD; }
+.cuentas-lista__salida:not(:empty) { margin-top: .5rem; }
+.cuentas-lista__salida p { margin: 0 0 .4rem; }
+.cuentas-foto-nueva { display: block; margin-top: .6rem; font-size: 13px; color: #9DC4AD; }
+.cuentas-foto-nueva input { display: block; margin-top: .3rem; max-width: 100%; font-size: 12px; color: #9DC4AD; }
 .perfil-admin__estado b { color: var(--verde); }
 .perfil-admin .dialog-box__btn:disabled { opacity: .35; cursor: default; }
 .perfil-admin select option { background: #06140D; color: #E8FBEF; }

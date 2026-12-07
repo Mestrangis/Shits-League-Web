@@ -736,6 +736,9 @@ async function init() {
   initTabs();
   initSeasonSelector();
   initSession();
+  initCuentas();
+  // La lista de cuentas de Supabase, sin esperarla: el login ya funciona con la guardada
+  pedirCuentas().then(lista => { if (lista) renderSessionButton(getSessionPlayer()); });
   initPaginas();
   initPullToRefresh();
   initBloquesInicio();

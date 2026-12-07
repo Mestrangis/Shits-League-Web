@@ -2471,6 +2471,15 @@ Con `rendimiento-liga.mjs` (412×915, CPU ×4, «4G lenta», 3 pasadas), la vers
 - **`herramientas/precarga.mjs` incluye `ajustes.js`:** así entra en `version.json`, y cambiarlo es una versión nueva que llega sola a los móviles. No hace falta subir `CACHE_NAME`.
 - **Las temporadas nuevas también van en `HOJAS` de `apps-script/votos.gs`:** el script no puede leer `ajustes.js`.
 
+## Shits League: las cuentas, en Supabase y desde el panel
+
+- **La fuente es la de Rush (`usuarios` + `codigos`):** ya tenía las mismas 18 cuentas, con las mismas huellas y fotos que `ajustes.js`, así que no hubo que copiar nada. `ajustes.js` ya no las tiene. El panel (sección Usuarios) crea, cambia el código o la foto y da de baja, con funciones `sl_admin_*` que comprueban en el servidor que la sesión es de un admin (`usuarios.es_admin`).
+- **El login sigue en el móvil y sin conexión:** `sl_cuentas()` es pública (nombre, huella y foto, lo mismo que había en el repo) y `js/cuentas.js` la guarda en el móvil. Sin ninguna guardada, la de `js/lector-ajustes.js`. Una lista vacía o rara no se aplica nunca. La sesión es el nombre: nadie la pierde.
+- **El código nunca sale en claro del móvil:** se manda su huella. Cambiarlo borra las sesiones de Rush de esa cuenta.
+- **Dar de baja no borra al usuario** (perdería su equipo de Rush): se quitan su código y sus sesiones, y deja de salir (`usuarios.baja`). Crearla otra vez con el mismo nombre la reactiva.
+- **Las fotos:** la web las recorta cuadradas y las reduce a 512 px (JPEG) antes de subirlas. Las sube la Edge Function `cuentas-foto` (con `--no-verify-jwt`; autoriza el token de sesión) al almacén público `fotos-cuentas`, porque solo la clave de servicio puede escribir ahí, y esa clave no sale de Supabase.
+- **El Apps Script lee las cuentas de `sl_cuentas`** (5 minutos en su caché); sin respuesta, usa sus listas de siempre.
+
 ## Shits League: la votación de la Temporada 2
 
 - **Con la fase «votacion», el agujero es lo primero que se ve al abrir la app** (y al volver a ella tras 30 minutos fuera), para todos. Lo abre `initAgujero` antes de esperar a los datos, con su entrada `#agujero` en el historial: la X y el botón atrás lo cierran y dejan la app en la temporada en curso. Si lo cierras, en esa apertura no vuelve a salir solo; desde «???» del selector se vuelve a entrar.

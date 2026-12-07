@@ -291,7 +291,8 @@ test('script y web dicen lo mismo: calendario, usuarios y admins', () => {
   const gs = raiz('apps-script/votos.gs'), ajustes = raiz('ajustes.js');
   const id = ajustes.match(/calendario: '([^']+)'/)[1];
   assert.ok(gs.includes(`CALENDARIO_ID = '${id}'`));
-  const nombres = [...ajustes.matchAll(/\{ nombre: '([^']+)',\s+huella: '([0-9a-f]{64})'/g)].map(m => ({ nombre: m[1], huella: m[2] }));
+  // Las cuentas de por defecto de la web (las de verdad están en Supabase; el script las lee de ahí)
+  const nombres = [...raiz('js/lector-ajustes.js').matchAll(/\{ nombre: '([^']+)',\s+huella: '([0-9a-f]{64})'/g)].map(m => ({ nombre: m[1], huella: m[2] }));
   assert.equal(nombres.length, 18);
   for (const { nombre, huella } of nombres) {
     assert.ok(gs.includes(`'${nombre}'`), nombre);

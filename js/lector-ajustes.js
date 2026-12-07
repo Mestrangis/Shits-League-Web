@@ -24,6 +24,8 @@ const AJUSTES_POR_DEFECTO = {
     acta:       'assets/acta.pdf',
     reglamento: 'assets/reglamento.pdf',
   },
+  // Las cuentas de siempre: solo hasta que llega la lista de Supabase (js/cuentas.js), que se
+  // guarda en el móvil. Con un móvil nuevo y sin conexión, el login sigue funcionando con estas
   usuarios: [
     { nombre: 'Marcos',   huella: '52e617dd6d2f75cb3bd76ca2eced4c582d83b6198ceb13a2ba6f6239164e51d2', foto: 'https://res.cloudinary.com/dnd3g3zgm/image/upload/v1791741814/DALL_E_2022-08-29_14.48.06_-_A_Capibara_DJ_in_a_discotheque_ezgybe.png' },
     { nombre: 'Alberto',  huella: '6ad5b293d45a59fb605bb5555c2f1abb80463cacd7046dee9fbd161fa0c3eb9e', foto: 'https://res.cloudinary.com/dnd3g3zgm/image/upload/v1791741813/pepe-bordalas-efe_ti5q4z.jpg' },

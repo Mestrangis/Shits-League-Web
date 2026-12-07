@@ -249,6 +249,7 @@ function alCambiarSeccionAdmin(e) {
   try { localStorage.setItem(ADMIN_SECCIONES_KEY, JSON.stringify(abiertas)); } catch { /* sin persistencia */ }
   if (!e.target.open) return;
   if (id === 'dispositivo') pintarDiagnostico();
+  if (id === 'usuarios') { pintarUsuariosAdmin(); pedirCuentas().then(l => { if (l) pintarUsuariosAdmin(); }); }
   if (id === 'temporada') leerRecuentoAdmin();
 }
 
@@ -268,6 +269,7 @@ function pintarPerfilAdmin() {
         <div data-admin-recuento></div>
         <div data-admin-pistoletazo-caja></div>
         <div class="perfil-admin__salida" data-admin-salida></div>`)}
+      ${seccionAdmin('usuarios', 'Usuarios', '<div data-admin-usuarios></div>')}
       ${seccionAdmin('notificaciones', 'Notificaciones', `
         ${botonAdmin('prueba', 'ENVIARME UNA NOTIFICACIÓN DE PRUEBA')}
         ${salidaDe('prueba')}
@@ -287,6 +289,7 @@ function pintarPerfilAdmin() {
     }, RECUENTO_CADA_MS);
   }
   pintarTemporadaAdmin();
+  if (seccionAdminAbierta('usuarios')) pintarUsuariosAdmin();
   if (seccionAdminAbierta('dispositivo')) pintarDiagnostico();
   if (seccionAdminAbierta('temporada')) leerRecuentoAdmin();
   leerAgujeroAdmin();

@@ -223,6 +223,33 @@ const TODOS_LOS_JUGADORES = [
   'Gonzalo','Hugo','Nacho','Javier','Jorge','Luis','Mateo',
   'Nicolás','Pablo','Pelayo','Víctor'
 ];
+// Las cuentas de verdad: las de Supabase (sl_cuentas), que gestiona el panel de admin. Se guardan 5
+// minutos en la caché del script; si Supabase no responde, las de arriba (TODOS_LOS_JUGADORES,
+// HUELLAS_JUGADORES). Una lista vacía o rara no se usa nunca.
+let cuentasDeEstaPasada = undefined;
+function cuentasLiga() {
+  if (cuentasDeEstaPasada !== undefined) return cuentasDeEstaPasada;
+  const valida = l => Array.isArray(l) && l.length > 0 && l.every(c => c && typeof c.nombre === 'string' && /^[0-9a-f]{64}$/.test(c.huella));
+  const cache = typeof CacheService !== 'undefined' ? CacheService.getScriptCache() : null;
+  try {
+    const guardada = cache && cache.get('sl_cuentas');
+    if (guardada && valida(JSON.parse(guardada))) return (cuentasDeEstaPasada = JSON.parse(guardada));
+  } catch (err) { /* sin caché */ }
+  try {
+    const r = UrlFetchApp.fetch(`${SUPABASE_URL}/rest/v1/rpc/sl_cuentas`, {
+      method: 'post', contentType: 'application/json', payload: '{}', headers: { apikey: SUPABASE_KEY }, muteHttpExceptions: true,
+    });
+    const lista = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null;
+    if (valida(lista)) {
+      if (cache) cache.put('sl_cuentas', JSON.stringify(lista), 300);
+      return (cuentasDeEstaPasada = lista);
+    }
+  } catch (err) { /* sin red: las de siempre */ }
+  return (cuentasDeEstaPasada = null);
+}
+const todosLosJugadores = () => { const l = cuentasLiga(); return l ? l.map(c => c.nombre) : TODOS_LOS_JUGADORES; };
+const huellasJugadores = () => { const l = cuentasLiga(); return l ? Object.fromEntries(l.map(c => [c.huella, c.nombre])) : HUELLAS_JUGADORES; };
+
 const CABECERA_DISPOSITIVOS = ['usuario', 'dispositivo', 'plataforma', 'instalada', 'permiso', 'suscrito', 'fecha'];
 
 const fechaHoraMadrid = d => Utilities.formatDate(d, ZONA, 'yyyy-MM-dd HH:mm:ss');
@@ -245,7 +272,7 @@ function hojaDispositivos(libro) {
 }
 
 function estadoDispositivo(body) {
-  const usuario = TODOS_LOS_JUGADORES.find(n => claveNombre(n) === claveNombre(body.nombre));
+  const usuario = todosLosJugadores().find(n => claveNombre(n) === claveNombre(body.nombre));
   if (!usuario) return { ok: false, error: 'Ese usuario no existe' };
   const dispositivo = String(body.dispositivo || '').slice(0, 64);
   if (!dispositivo) return { ok: false, error: 'Falta el dispositivo' };
@@ -282,7 +309,7 @@ function listaDispositivos() {
   const libro = libroActual();
   const sh = libro && libro.getSheetByName('Dispositivos');
   const filas = sh ? filasDe(sh) : [];
-  const usuarios = TODOS_LOS_JUGADORES.map(nombre => {
+  const usuarios = todosLosJugadores().map(nombre => {
     const suyas = filas.filter(f => f.usuario === nombre);
     const activas = suyas.some(f => f.permiso === 'granted' && f.suscrito === 'si');
     return {
@@ -396,21 +423,22 @@ function ajusteAgujero() {
 function recuentoAgujero() {
   const todas = PropertiesService.getScriptProperties().getProperties();
   const voto = n => todas[PREFIJO_VOTO_AGUJERO + n];
+  const todos = todosLosJugadores();
   return {
-    si: TODOS_LOS_JUGADORES.filter(n => voto(n) === 'si'),
-    no: TODOS_LOS_JUGADORES.filter(n => voto(n) === 'no'),
-    faltan: TODOS_LOS_JUGADORES.filter(n => !voto(n)),
+    si: todos.filter(n => voto(n) === 'si'),
+    no: todos.filter(n => voto(n) === 'no'),
+    faltan: todos.filter(n => !voto(n)),
   };
 }
 
 // Sin nombres: cuántos SÍ, cuántos NO, cuántos han votado y de cuántas cuentas
 function recuentoAnonimo() {
   const { si, no } = recuentoAgujero();
-  return { si: si.length, no: no.length, votantes: si.length + no.length, total: TODOS_LOS_JUGADORES.length };
+  return { si: si.length, no: no.length, votantes: si.length + no.length, total: todosLosJugadores().length };
 }
 
 function votarAgujero(body) {
-  const jugador = HUELLAS_JUGADORES[huellaDe(body)];
+  const jugador = huellasJugadores()[huellaDe(body)];
   if (!jugador) return { ok: false, error: 'Inicia sesión para votar' };
   if (typeof body.voto !== 'boolean') return { ok: false, error: 'Voto inválido' };
   if (ajusteAgujero()?.fase !== 'votacion') return { ok: false, error: 'La votación no está abierta' };
@@ -429,7 +457,7 @@ function votarAgujero(body) {
 
 // Tu voto y la fase. El recuento (anónimo), solo si ya has votado o con la votación cerrada
 function agujeroEstado(body) {
-  const jugador = HUELLAS_JUGADORES[huellaDe(body)];
+  const jugador = huellasJugadores()[huellaDe(body)];
   const guardado = jugador ? PropertiesService.getScriptProperties().getProperty(PREFIJO_VOTO_AGUJERO + jugador) : null;
   const voto = guardado === null ? null : guardado === 'si';
   const fase = ajusteAgujero()?.fase || null;
@@ -484,7 +512,7 @@ function textoPartido(inicio, todoElDia, lugar) {
 // El nombre del login de quien sale en la hoja: por su ficha (nombre o alias) o directamente
 function resolvedorDeLogin(jugadores) {
   const login = {};
-  TODOS_LOS_JUGADORES.forEach(n => { login[claveNombre(n)] = n; });
+  todosLosJugadores().forEach(n => { login[claveNombre(n)] = n; });
   jugadores.forEach(p => {
     const todos = [p.nombre, ...String(p.alias || '').split(',')];
     const suyo = todos.map(a => login[claveNombre(a)]).find(Boolean);
@@ -580,7 +608,7 @@ function calcularAvisos(ahora, datos, enviados) {
   const logins = nombres => [...new Set(nombres.map(login).filter(Boolean))];
   const noVotaron = v => {
     const votaron = new Set(logins([...listaNombres(v.jugadores_si), ...listaNombres(v.jugadores_no)]));
-    return TODOS_LOS_JUGADORES.filter(n => !votaron.has(n));
+    return todosLosJugadores().filter(n => !votaron.has(n));
   };
   const nuevo = (clave, resto) => { if (!enviados[clave]) avisos.push({ clave, grupo: 'hoja', ...resto }); };
 

@@ -91,6 +91,10 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
         envios.push(cuerpo);
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: `n${envios.length}` }) };
       }
+      if (url.includes('rpc/sl_cuentas')) {
+        if (!estado.cuentas) throw new Error('sin red en las pruebas');
+        return { getResponseCode: () => 200, getContentText: () => JSON.stringify(estado.cuentas) };
+      }
       if (url.includes('clave=eq.agujero')) return { getResponseCode: () => 200, getContentText: () => JSON.stringify(estado.agujero ? [{ valor: estado.agujero }] : []) };
       if (!estado.enCurso) throw new Error('sin red en las pruebas');
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify([{ valor: estado.enCurso }]) };
@@ -118,6 +122,8 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
     },
     // La fase del agujero que responde Supabase: { fase, pregunta } o null
     fijarAgujero: v => { estado.agujero = v; },
+    // Las cuentas que responde Supabase (sl_cuentas): [{ nombre, huella, foto }] o null (sin red)
+    fijarCuentas: l => { estado.cuentas = l; },
     // Lo que recibe el Apps Script: el texto del POST. Devuelve el JSON que respondería
     post: texto => JSON.parse(doPost({ postData: { contents: texto } })),
     votar: datos => JSON.parse(doPost({ postData: { contents: JSON.stringify({ secret: 'pissleague', ...datos }) } })),
