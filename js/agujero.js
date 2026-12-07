@@ -3,7 +3,7 @@
 //   beta, onEntrar, resultadoHtml})
 //   votacion: sin sesión, «Iniciar sesión» (onLogin); con sesión, «Entrar» (onPasar).
 //   resultadoHtml: el resultado ya pintado (votacion-t2.js → htmlResultados), en el sitio de la votación.
-// Devuelve {entrar(), destruir()}. entrar(): la cámara se mete en el agujero, que crece hasta llenar la
+// Devuelve {entrar(), silenciar(si), destruir()}. silenciar(true) suspende el sonido (el vídeo encima) y false lo reanuda. entrar(): la cámara se mete en el agujero, que crece hasta llenar la
 // pantalla de negro; la promesa se cumple al acabar. Todo procedural: canvas 2D + Web Audio (sin archivos).
 export function montarAgujero(raiz, op = {}) {
   const VERDE = [31, 224, 101];
@@ -189,7 +189,7 @@ export function montarAgujero(raiz, op = {}) {
   }
   const alTocar = e => { if (e.target.closest('button,a')) return; sonido(); golpe(); pista.classList.add('fuera'); };
   raiz.addEventListener('pointerdown', alTocar);
-  const visib = () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume(); };
+  const visib = () => { if (!ctx) return; document.hidden || callado ? ctx.suspend() : ctx.resume(); };
   document.addEventListener('visibilitychange', visib);
 
   // ---------- interfaz ----------
@@ -224,8 +224,10 @@ export function montarAgujero(raiz, op = {}) {
     return promesa;
   }
 
+  let callado = false;
   return {
     entrar,
+    silenciar(si) { callado = si; if (ctx) (si ? ctx.suspend() : ctx.resume()).catch?.(() => {}); },
     destruir() { entrada?.fin(); vivo = false; cancelAnimationFrame(raf); ro.disconnect(); raiz.removeEventListener('pointerdown', alTocar); document.removeEventListener('visibilitychange', visib); ctx && ctx.close(); raiz.innerHTML = ''; raiz.classList.remove('ag'); }
   };
 }

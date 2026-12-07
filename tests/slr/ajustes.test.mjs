@@ -19,7 +19,8 @@ const defecto = () => cargar('var AJUSTES = {};');
 test('ajustes.js se lee sin avisos y hoy coincide con los valores por defecto (salvo el vídeo destacado)', () => {
   const a = cargar(raiz('ajustes.js'));
   assert.deepEqual(a.avisos, []);
-  assert.deepEqual({ ...a.ev('AJUSTES_LIGA'), videoDestacado: null }, defecto().ev('AJUSTES_LIGA'));
+  assert.deepEqual({ ...a.ev('AJUSTES_LIGA'), videoDestacado: null, videoAgujero: null }, defecto().ev('AJUSTES_LIGA'));
+  assert.deepEqual(a.ev('AJUSTES_LIGA.videoAgujero'), { url: 'https://youtu.be/A30ku8VNdqg' });
   assert.deepEqual(a.ev('AJUSTES_LIGA.videoDestacado'), { titulo: 'Propuesta: Temporada 2', url: 'https://youtu.be/A30ku8VNdqg' });
 });
 

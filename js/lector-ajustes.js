@@ -53,6 +53,7 @@ const AJUSTES_POR_DEFECTO = {
   },
   inicio: { tusPartidosALaVista: 5, segundosCarrusel: 5 },
   videoDestacado: null,
+  videoAgujero: null,
   calendario: '38a5afd4c120a661ffbf3e4392af235b395891931485fb16ebca3e152524e5c0@group.calendar.google.com',
   admins: ['Marcos'],
 };
@@ -171,6 +172,12 @@ function leerAjustes(escritos, defecto, avisar) {
     avisar('videoDestacado: tiene que ser { titulo: \'…\', url: \'…\' } o null. No sale');
     video = null;
   }
+  // El vídeo del agujero: { url } o null (sin él)
+  let videoAgujero = escritos.videoAgujero === undefined ? defecto.videoAgujero : escritos.videoAgujero;
+  if (videoAgujero !== null && !(esObjeto(videoAgujero) && esTexto(videoAgujero.url))) {
+    avisar('videoAgujero: tiene que ser { url: \'…\' } o null. No sale');
+    videoAgujero = null;
+  }
   let admins = escritos.admins;
   if (!Array.isArray(admins) || !admins.every(esTexto)) {
     if (admins !== undefined) avisar('admins: tiene que ser una lista de nombres. Uso la de por defecto');
@@ -185,6 +192,7 @@ function leerAjustes(escritos, defecto, avisar) {
     textos: grupo('textos', esTexto, 'está vacío'),
     inicio: grupo('inicio', v => noNegativo(v) && v >= 1, 'tiene que ser un número, 1 o más'),
     videoDestacado: video && { titulo: video.titulo.trim(), url: video.url.trim() },
+    videoAgujero: videoAgujero && { url: videoAgujero.url.trim() },
     calendario: calendario.trim(),
   };
 }

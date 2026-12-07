@@ -84,7 +84,82 @@ async function leerEstadoAgujero() {
   agujeroVoto = getSessionPlayer() && typeof r.voto === 'boolean' ? r.voto : null;
   agujeroAjuste.recuento = r.recuento ?? null;
   guardarAgujero();
+  if (agujeroVoto !== null) quitarVideoAgujero();   // a quien ya ha votado, no
   return { voto: agujeroVoto, recuento: agujeroAjuste.recuento };
+}
+
+/* ── El vídeo de la propuesta, en el agujero (ajustes.js → videoAgujero) ─────
+   A los 2 s baja una píldora; a los 10 s se encoge a un botón redondo arriba a la derecha.
+   Al tocarla, el vídeo encima, con el sonido del agujero suspendido. Solo en la pantalla del
+   agujero (fases agujero y votación) y no a quien ya ha votado. */
+const VIDEO_AGUJERO_A_LOS_MS = 2000;
+const VIDEO_AGUJERO_MINI_MS = 10000;
+const ICONO_PLAY_AGUJERO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6z"/></svg>';
+
+function idVideoAgujero() {
+  const v = AJUSTES_LIGA.videoAgujero;
+  return v ? ytId(v.url) : null;
+}
+const yaVotoAgujero = () => (agujeroPrueba ? pruebaVoto : agujeroVoto) !== null;
+
+function programarVideoAgujero() {
+  const vista = agujeroVista;
+  if (!vista || !idVideoAgujero()) return;
+  vista.video = { temporizadores: [setTimeout(() => mostrarVideoAgujero(vista), VIDEO_AGUJERO_A_LOS_MS)], pildora: null, ventana: null };
+}
+
+function mostrarVideoAgujero(vista) {
+  if (vista !== agujeroVista || !vista.video || vista.flujo || agujeroEntrando) return;
+  if (!['agujero', 'votacion'].includes(agujeroPrueba ? 'votacion' : agujeroAjuste.fase) || yaVotoAgujero()) return;
+  const pildora = document.createElement('button');
+  pildora.type = 'button';
+  pildora.className = 'agujero-video';
+  pildora.setAttribute('aria-label', 'Ver el vídeo de la propuesta');
+  pildora.innerHTML = `<span class="agujero-video__play">${ICONO_PLAY_AGUJERO}</span>
+    <span class="agujero-video__texto">¿No viniste al partido? Mira el vídeo</span>
+    <i class="agujero-video__barra" aria-hidden="true"></i>`;
+  pildora.addEventListener('click', () => abrirVideoAgujero(vista));
+  vista.capa.appendChild(pildora);
+  vista.video.pildora = pildora;
+  requestAnimationFrame(() => requestAnimationFrame(() => pildora.classList.add('es-visible')));
+  vista.video.temporizadores.push(setTimeout(() => pildora.classList.add('es-mini'), VIDEO_AGUJERO_MINI_MS));
+}
+
+function abrirVideoAgujero(vista) {
+  const id = idVideoAgujero();
+  if (!id || vista !== agujeroVista || vista.video?.ventana) return;
+  const ventana = document.createElement('div');
+  ventana.className = 'agujero-video-ventana';
+  ventana.setAttribute('role', 'dialog');
+  ventana.setAttribute('aria-modal', 'true');
+  ventana.setAttribute('aria-label', 'Vídeo de la propuesta');
+  ventana.innerHTML = `<div class="agujero-video-ventana__caja">
+      <button class="agujero-video-ventana__cerrar" type="button" aria-label="Cerrar el vídeo">${icono('cerrar')}</button>
+      <div class="agujero-video-ventana__marco">
+        <iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="Vídeo de la propuesta"
+          allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <a class="agujero-video-ventana__enlace" href="https://youtu.be/${id}" target="_blank" rel="noopener">Abrir en YouTube</a>
+    </div>`;
+  const cerrar = () => {
+    ventana.remove();
+    if (vista.video) vista.video.ventana = null;
+    vista.control?.silenciar?.(false);
+  };
+  ventana.querySelector('.agujero-video-ventana__cerrar').addEventListener('click', cerrar);
+  ventana.addEventListener('click', e => { if (e.target === ventana) cerrar(); });   // tocar fuera también cierra
+  vista.capa.appendChild(ventana);
+  vista.video.ventana = ventana;
+  vista.control?.silenciar?.(true);
+}
+
+function quitarVideoAgujero() {
+  const v = agujeroVista?.video;
+  if (!v) return;
+  v.temporizadores.forEach(clearTimeout);
+  v.pildora?.remove();
+  if (v.ventana) { v.ventana.remove(); agujeroVista.control?.silenciar?.(false); }
+  agujeroVista.video = null;
 }
 
 // El voto, una sola vez. El servidor también lo comprueba: si ya había uno, error con yaVotado
@@ -154,6 +229,7 @@ async function actualizarAgujero() {
 async function entrarEnVotacion() {
   if (!agujeroVista || agujeroVista.flujo || agujeroEntrando) return;
   agujeroEntrando = true;
+  quitarVideoAgujero();   // es de la pantalla del agujero, no de la votación
   try {
     const m = await cargarModulosAgujero();
     const estado = leerEstadoAgujero().catch(() => null);   // a la vez que la animación
@@ -196,13 +272,15 @@ function mostrarAgujero() {
     ${agujeroPrueba ? '<div class="agujero-modo-prueba">Modo prueba · no cuenta</div>' : ''}`;
   document.body.appendChild(capa);
   capa.querySelector('.agujero-cerrar').addEventListener('click', pedirSalirDelAgujero);
-  agujeroVista = { capa, raiz: capa.querySelector('.agujero-raiz'), control: null, firma: '', flujo: null, flujoRaiz: null };
+  agujeroVista = { capa, raiz: capa.querySelector('.agujero-raiz'), control: null, firma: '', flujo: null, flujoRaiz: null, video: null };
+  programarVideoAgujero();
   pintarAgujero().catch(e => console.warn('[agujero] No se ha podido montar:', e.message));
   actualizarAgujero();
 }
 
 // Lo para todo (animación, sonido, votación). Lo que estaba debajo sigue igual
 function cerrarAgujero() {
+  quitarVideoAgujero();
   agujeroPedido = false;
   agujeroCerradoAqui = true;
   agujeroAbiertoSolo = false;

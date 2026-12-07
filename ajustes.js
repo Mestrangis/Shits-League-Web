@@ -85,6 +85,11 @@ var AJUSTES = {
   //videoDestacado: null,
   videoDestacado: { titulo: 'Propuesta: Temporada 2', url: 'https://youtu.be/A30ku8VNdqg' },
    
+  /* ── VÍDEO EN EL AGUJERO ─────────────────────────────────────────────────
+     Un acceso al vídeo dentro del agujero de la temporada «???» (no a quien ya ha votado).
+     Aparte del vídeo destacado de Inicio. Para quitarlo, pon:  videoAgujero: null,  */
+  videoAgujero: { url: 'https://youtu.be/A30ku8VNdqg' },
+
   /* ── CALENDARIO ──────────────────────────────────────────────────────────
      El ID del Google Calendar del que sale «Próximo partido». Si lo cambias, cámbialo
      también en CALENDARIO_ID de apps-script/votos.gs (los avisos de partidos salen de ahí).  */
