@@ -119,13 +119,8 @@ var AJUSTES = {
      Con preset: '' no se sube nada y se pega el enlace a mano.  */
   cloudinary: { nube: 'dnd3g3zgm', preset: 'shits-league-portal' },
 
-  /* ── ADMINS ──────────────────────────────────────────────────────────────
-     A quién se le enseña en su perfil el botón «Portal de admin». Esto solo lo enseña: lo que
-     da permiso de verdad lo comprueba el servidor (Supabase y HUELLAS_ADMIN en apps-script/votos.gs).
-     Ejemplo: admins: ['Marcos', 'Nicolás'],  */
-  admins: ['Marcos'],
-
-  /* ── USUARIOS ────────────────────────────────────────────────────────────
-     Ya no están aquí: se gestionan en el portal de admin (Usuarios), que los guarda en
+  /* ── USUARIOS Y ADMINS ───────────────────────────────────────────────────
+     Ya no están aquí: las cuentas y sus permisos (Temporada, Partidos, Usuarios,
+     Notificaciones, Rush) se gestionan en el portal de admin (Usuarios), que los guarda en
      Supabase. El código nunca se guarda, solo su huella.  */
 };

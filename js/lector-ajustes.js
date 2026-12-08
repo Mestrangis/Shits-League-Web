@@ -61,7 +61,6 @@ const AJUSTES_POR_DEFECTO = {
   videoDestacado: null,
   videoAgujero: null,
   calendario: '38a5afd4c120a661ffbf3e4392af235b395891931485fb16ebca3e152524e5c0@group.calendar.google.com',
-  admins: ['Marcos'],
 };
 
 function leerAjustes(escritos, defecto, avisar) {
@@ -189,15 +188,9 @@ function leerAjustes(escritos, defecto, avisar) {
     avisar('videoAgujero: tiene que ser { url: \'…\' } o null. No sale');
     videoAgujero = null;
   }
-  let admins = escritos.admins;
-  if (!Array.isArray(admins) || !admins.every(esTexto)) {
-    if (admins !== undefined) avisar('admins: tiene que ser una lista de nombres. Uso la de por defecto');
-    admins = defecto.admins;
-  }
   return {
     mostrar: grupo('mostrar', v => typeof v === 'boolean', 'tiene que ser true o false'),
     documentos: lista('documentos', documento, 'archivo'),
-    admins: admins.map(a => a.trim()),
     temporadas: lista('temporadas', temporada, 'id'),
     // En los enlaces, vacío es «que no salga»
     enlaces: grupo('enlaces', v => typeof v === 'string', 'tiene que ir entre comillas'),

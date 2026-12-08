@@ -221,8 +221,8 @@ function pintarPerfilApp() {
 }
 
 /* ── Para el admin ───────────────────────────────────────────────────────── */
-// Solo enseña los botones: quien comprueba que eres admin es el Apps Script, con tu código
-const esAdminLiga = () => AJUSTES_LIGA.admins.includes(getSessionPlayer());
+// Solo enseña el botón: quien comprueba cada permiso es el servidor (Supabase y el Apps Script)
+const esAdminLiga = () => tienePermiso();
 const escaparApp = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // El panel de admin es ahora una página aparte (admin.html, js/admin.js). En el perfil, solo el botón
@@ -233,7 +233,7 @@ function pintarPerfilAdmin() {
   if (caja.hidden || caja.dataset.pintado) return;
   caja.dataset.pintado = '1';
   caja.innerHTML = `<a class="dialog-box__btn" href="admin.html" data-portal-admin>PORTAL DE ADMIN</a>
-    <p class="perfil-admin__nota">Temporada, usuarios y notificaciones. Mejor en el ordenador.</p>`;
+    <p class="perfil-admin__nota">Solo con las secciones de tus permisos. Mejor en el ordenador.</p>`;
 }
 
 /* ── Enviar el estado ────────────────────────────────────────────────────── */

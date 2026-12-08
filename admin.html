@@ -7,6 +7,8 @@
   <title>Portal de admin · Shits League</title>
   <link rel="icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="css/admin.css">
+  <!-- El tema (claro, oscuro o el del sistema) antes de pintar nada: sin destello -->
+  <script>try { document.documentElement.dataset.tema = localStorage.getItem('SL_PORTAL_TEMA') || 'sistema'; } catch { document.documentElement.dataset.tema = 'sistema'; }</script>
 </head>
 <body>
   <!-- PORTAL DE ADMIN: página aparte de la app (js/admin.js). Solo enseña; lo que da permiso de
@@ -14,6 +16,13 @@
   <header class="pa-cabecera">
     <a class="pa-volver" href="./#inicio">← Volver a la app</a>
     <b class="pa-titulo">Portal de admin</b>
+    <label class="pa-tema">Tema
+      <select data-pa-tema aria-label="Tema del portal">
+        <option value="sistema">El del sistema</option>
+        <option value="claro">Claro</option>
+        <option value="oscuro">Oscuro</option>
+      </select>
+    </label>
     <span class="pa-quien" data-pa-quien></span>
   </header>
   <div class="pa" data-pa>

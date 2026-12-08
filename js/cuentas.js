@@ -12,11 +12,28 @@
 ═══════════════════════════════════════════════ */
 
 const CUENTAS_KEY = 'SL_CUENTAS';
-let cuentasActuales = null;   // la última lista aplicada [{ nombre, huella, foto }]
+let cuentasActuales = null;   // la última lista aplicada [{ nombre, huella, foto, permisos }]
+
+// Los permisos del portal de admin (usuarios.permisos en Supabase). Aquí solo se enseñan: cada
+// operación la comprueba el servidor (Supabase o el Apps Script) con el permiso de su sección
+const PERMISOS_LIGA = [
+  { id: 'temporada', titulo: 'Temporada' },
+  { id: 'partidos', titulo: 'Partidos' },
+  { id: 'usuarios', titulo: 'Usuarios' },
+  { id: 'notificaciones', titulo: 'Notificaciones' },
+  { id: 'rush', titulo: 'Rush' },
+];
+const permisosDe = nombre => {
+  const c = (cuentasActuales || []).find(x => x.nombre === nombre);
+  return Array.isArray(c?.permisos) ? c.permisos.filter(p => PERMISOS_LIGA.some(x => x.id === p)) : [];
+};
+// Sin sección: alguno (el botón «Portal de admin»)
+const tienePermiso = (seccion = '') => { const p = permisosDe(getSessionPlayer()); return seccion ? p.includes(seccion) : p.length > 0; };
 
 function cuentasValidas(lista) {
   return Array.isArray(lista) && lista.length > 0 && lista.every(c => c && typeof c.nombre === 'string' && c.nombre.trim()
-    && typeof c.huella === 'string' && /^[0-9a-f]{64}$/.test(c.huella) && (c.foto === undefined || c.foto === null || typeof c.foto === 'string'));
+    && typeof c.huella === 'string' && /^[0-9a-f]{64}$/.test(c.huella) && (c.foto === undefined || c.foto === null || typeof c.foto === 'string')
+    && (c.permisos === undefined || Array.isArray(c.permisos)));
 }
 
 // Cambia JUGADORES_CODIGOS y JUGADORES_FOTOS (los de lector-ajustes.js) sin crear otros
@@ -53,7 +70,7 @@ async function pedirCuentas(ms = 6000) {
 }
 
 /* ── El panel de admin: sección Usuarios ─────────────────────────────────── */
-// Quien comprueba que eres admin es el servidor (usuarios.es_admin), con tu sesión de Rush
+// Quien comprueba el permiso de Usuarios es el servidor (usuarios.permisos), con tu sesión de Rush
 async function tokenAdminCuentas() {
   if (await rushReautenticar() !== 'ok') throw new Error('No se ha podido abrir tu sesión. Vuelve a entrar con tu código.');
   return rushToken();
@@ -119,6 +136,9 @@ function pintarUsuariosAdmin() {
             <button class="cuentas-btn cuentas-btn--mal" type="button" data-cuenta-quitar>Quitar</button>
           </span>
         </div>
+        <fieldset class="cuentas-permisos"><legend>Permisos</legend>${PERMISOS_LIGA.map(p => `
+          <label><input type="checkbox" value="${p.id}" data-cuenta-permiso${(c.permisos || []).includes(p.id) ? ' checked' : ''}> ${p.titulo}</label>`).join('')}
+        </fieldset>
         <div class="cuentas-lista__salida" data-cuenta-salida></div>
       </li>`).join('')}
     </ul>
@@ -138,6 +158,7 @@ async function trasCambioCuentas(lista) {
   else try { localStorage.setItem(CUENTAS_KEY, JSON.stringify(lista)); } catch { /* sin persistencia */ }
   renderSessionButton(getSessionPlayer());
   pintarUsuariosAdmin();
+  if (typeof appCambioPermisos === 'function') appCambioPermisos();
 }
 
 // El resultado sale en la fila de esa cuenta (o abajo, si la fila ya no está): la lista se acaba
@@ -210,6 +231,23 @@ function initCuentas() {
         return `Cuenta de ${nuevo} creada.${aviso}`;
       });
     }
+  });
+  // Marcar o desmarcar un permiso lo guarda al momento (con los de esa fila); si no se puede, vuelve atrás
+  document.addEventListener('change', e => {
+    if (!e.target.matches?.('[data-cuenta-permiso]')) return;
+    const li = e.target.closest('[data-cuenta]');
+    const permisos = [...li.querySelectorAll('[data-cuenta-permiso]:checked')].map(x => x.value);
+    li.querySelectorAll('[data-cuenta-permiso]').forEach(x => { x.disabled = true; });
+    accionCuenta(li.dataset.cuenta, li.querySelector('[data-cuenta-salida]'), async () => {
+      try {
+        const lista = await rushRpc('sl_admin_permisos', { token: await tokenAdminCuentas(), nombre: li.dataset.cuenta, permisos });
+        await trasCambioCuentas(lista);
+        return `Permisos de ${li.dataset.cuenta}: ${permisos.length ? PERMISOS_LIGA.filter(p => permisos.includes(p.id)).map(p => p.titulo).join(', ') : 'ninguno'}.`;
+      } catch (err) {
+        pintarUsuariosAdmin();
+        throw err;
+      }
+    });
   });
   // Elegir una foto la sube directamente
   document.addEventListener('change', e => {

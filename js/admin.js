@@ -1,21 +1,22 @@
 /* ═══════════════════════════════════════════════
    SHITS LEAGUE — admin.js (el portal de admin, admin.html)
    Página aparte de la app, pensada para el ordenador (en el móvil, las secciones van en
-   pestañas arriba). Cuatro secciones:
-   · Temporada: la votación de la Temporada 2 (fases, recuento con nombres, modo prueba) y el
-     pistoletazo.
+   pestañas arriba). Cada sección, solo con su permiso (usuarios.permisos en Supabase):
+   · Temporada: la votación de la Temporada 2 (fases, recuento con nombres, modo prueba), el
+     pistoletazo y crear la hoja de una temporada nueva.
    · Partidos: fechas propuestas y partidos jugados, en la hoja (js/admin-partidos.js).
-   · Usuarios: las cuentas (js/cuentas.js).
+   · Usuarios: las cuentas y sus permisos (js/cuentas.js).
    · Notificaciones: enviar una, los próximos avisos automáticos, los últimos enviados, quién
      tiene la app y el diagnóstico de este dispositivo.
-   Aquí solo se enseña: cada acción la comprueba el servidor. Supabase, con tu sesión de Rush
-   (usuarios.es_admin o el modo pruebas de la liga); el Apps Script, con tu código (HUELLAS_ADMIN).
+   · Estado del sistema (con cualquier permiso): semáforos, solo lectura.
+   Aquí solo se enseña: cada acción la comprueba el servidor con el permiso de su sección.
+   Supabase, con tu sesión de Rush; el Apps Script, con la huella de tu código.
 ═══════════════════════════════════════════════ */
 
 // Lo que la app tiene y aquí no: postScript (sheets.js) manda la temporada que se ve
 var STATE = { season: temporadaEnCursoId };
 const escaparApp = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const esAdminLiga = () => AJUSTES_LIGA.admins.includes(getSessionPlayer());
+const esAdminLiga = () => tienePermiso();
 const ES_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 function avisoApp(texto, tipo = 'error') {
@@ -76,12 +77,15 @@ function appCambioPush() { if (seccionActual === 'notificaciones') pintarDiagnos
 function pintarPerfilAdmin() { if (seccionActual === 'notificaciones') pintarDiagnostico(); }
 
 /* ── El esqueleto ────────────────────────────────────────────────────────── */
+// permiso: el de usuarios.permisos que hace falta ('': cualquiera)
 const SECCIONES = [
-  { id: 'temporada', titulo: 'Temporada' },
-  { id: 'partidos', titulo: 'Partidos' },
-  { id: 'usuarios', titulo: 'Usuarios' },
-  { id: 'notificaciones', titulo: 'Notificaciones' },
+  { id: 'temporada', titulo: 'Temporada', permiso: 'temporada' },
+  { id: 'partidos', titulo: 'Partidos', permiso: 'partidos' },
+  { id: 'usuarios', titulo: 'Usuarios', permiso: 'usuarios' },
+  { id: 'notificaciones', titulo: 'Notificaciones', permiso: 'notificaciones' },
+  { id: 'estado', titulo: 'Estado del sistema', permiso: '' },
 ];
+const seccionesVisibles = () => SECCIONES.filter(s => tienePermiso(s.permiso));
 const SECCION_KEY = 'SL_PORTAL_SECCION';
 let seccionActual = null;
 
@@ -96,7 +100,9 @@ function pintarQuien() {
 }
 
 function ir(id) {
-  if (!SECCIONES.some(s => s.id === id)) id = 'temporada';
+  const visibles = seccionesVisibles();
+  if (!visibles.length) return;
+  if (!visibles.some(s => s.id === id)) id = visibles[0].id;
   seccionActual = id;
   try { localStorage.setItem(SECCION_KEY, id); } catch { /* sin persistencia */ }
   history.replaceState(null, '', `#${id}`);
@@ -214,6 +220,134 @@ async function pistoletazo(accion) {
   } catch (e) {
     s.textContent = e.message;
   }
+}
+
+// La siguiente a la más nueva: 26-27 → 27-28
+function temporadaSiguiente() {
+  const ids = TEMPORADAS.map(t => t.id).filter(id => /^\d{2}-\d{2}$/.test(id)).sort();
+  const b = Number(ids.at(-1)?.slice(3) ?? 0);
+  const dos = n => String(n % 100).padStart(2, '0');
+  return { id: `${dos(b)}-${dos(b + 1)}`, nombre: `Temporada ${dos(b)}/${dos(b + 1)}` };
+}
+
+function htmlCrearHoja() {
+  const t = temporadaSiguiente();
+  return `${nota('Copia la hoja de la temporada en curso con las mismas pestañas y columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la app). Luego solo hay que añadir una línea en ajustes.js.')}
+    <form class="pa-form pa-form--fila" data-pa-crear-hoja>
+      <label>Temporada <input type="text" name="id" value="${t.id}" pattern="\\d{2}-\\d{2}" required autocomplete="off"></label>
+      <label>Nombre <input type="text" name="nombre" value="${t.nombre}" maxlength="40" required autocomplete="off"></label>
+      <button class="pa-boton pa-boton--principal" type="submit">Crear hoja</button>
+    </form>
+    ${salida('crear-hoja')}`;
+}
+
+async function crearHoja(form) {
+  const s = salidaDe('crear-hoja');
+  const boton = form.querySelector('[type="submit"]');
+  boton.disabled = true;
+  s.textContent = 'Copiando la hoja… (puede tardar un poco)';
+  try {
+    const campo = n => form.elements.namedItem(n).value.trim();
+    const r = await script({ action: 'crearHojaTemporada', id: campo('id'), nombre: campo('nombre') });
+    s.innerHTML = `<div class="pa-confirmar pa-confirmar--ok">
+        <p><b>Hoja creada</b> (copia de la ${escaparApp(r.base.replace('-', '/'))}, con ${r.pestanas.map(escaparApp).join(', ')}): <a href="${escaparApp(r.url)}" target="_blank" rel="noopener">abrirla</a></p>
+        <p>ID: <code>${escaparApp(r.id)}</code></p>
+        <p>Añade esta línea en <code>ajustes.js</code>, dentro de <code>temporadas: [</code>, la primera de la lista:</p>
+        <pre class="pa-codigo" data-pa-linea>${escaparApp(r.linea)}</pre>
+        <div class="pa-acciones"><button class="pa-boton" type="button" data-pa-copiar-linea>Copiar la línea</button></div>
+      </div>`;
+  } catch (e) {
+    s.textContent = e.message;
+  } finally {
+    boton.disabled = false;
+  }
+}
+
+/* ── Estado del sistema ──────────────────────────────────────────────────── */
+// Cada semáforo: { nombre, color: 'verde' | 'ambar' | 'rojo' | 'gris', linea, hacer }
+const preguntarWorker = (datos, ms = 3000) => new Promise(res => {
+  const sw = navigator.serviceWorker?.controller;
+  if (!sw) { res(null); return; }
+  const canal = new MessageChannel();
+  const t = setTimeout(() => res(null), ms);
+  canal.port1.onmessage = e => { clearTimeout(t); res(e.data); };
+  sw.postMessage(datos, [canal.port2]);
+});
+const conTiempo = (promesa, ms = 8000) => Promise.race([promesa, new Promise((_, mal) => setTimeout(() => mal(new Error('No responde (más de 8 s)')), ms))]);
+
+async function semaforos() {
+  const [remota, local, supabase, gas] = await Promise.allSettled([
+    conTiempo(fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`error ${r.status}`)))),
+    preguntarWorker({ tipo: 'estado' }),
+    conTiempo((async () => {
+      const { url, key } = SUPABASE_PUBLICO;
+      const inicio = performance.now();
+      const r = await fetch(`${url}/rest/v1/ajustes?clave=eq.temporada_en_curso&select=valor`, { headers: { apikey: key }, cache: 'no-store' });
+      if (!r.ok) throw new Error(`error ${r.status}`);
+      return { temporada: (await r.json())?.[0]?.valor ?? null, ms: Math.round(performance.now() - inicio) };
+    })()),
+    conTiempo(script({ action: 'estadoSistema' }), 20000),
+  ]);
+  const lista = [];
+  const poner = (nombre, color, linea, hacer = '') => lista.push({ nombre, color, linea, hacer });
+
+  // Versión publicada frente a la de este dispositivo
+  const v = remota.status === 'fulfilled' ? remota.value : null;
+  const activa = local.status === 'fulfilled' ? local.value?.activa : null;
+  if (!v) poner('Versión publicada', 'rojo', 'No se puede leer version.json.', 'Mira en GitHub → Actions si el último «Deploy static content to Pages» ha fallado; si es así, vuelve a lanzarlo.');
+  else if (!activa) poner('Versión publicada', 'ambar', `Publicada: ${v.commit} (${v.fecha.slice(0, 16).replace('T', ' ')}). Este dispositivo no tiene la app guardada (sin service worker).`, 'Normal en el ordenador. En el móvil, abre la app una vez con conexión.');
+  else if (activa.version === v.version) poner('Versión publicada', 'verde', `${v.commit} (${v.fecha.slice(0, 16).replace('T', ' ')}): la misma que tiene este dispositivo.`);
+  else poner('Versión publicada', 'ambar', `Publicada: ${v.commit}; este dispositivo tiene ${activa.commit}.`, 'Recarga la app (se actualiza sola al abrirla); si no cambia, «Reparar la app» en el pie de Inicio.');
+
+  // El Apps Script y lo que solo él ve
+  const r = gas.status === 'fulfilled' ? gas.value : null;
+  if (!r) {
+    poner('Apps Script', 'rojo', `No responde: ${gas.reason?.message || 'error'}.`, 'Mira en GitHub → Actions el último «Publicar Apps Script». Si está bien, abre el editor del Apps Script → Ejecuciones para ver el error.');
+  } else {
+    poner('Apps Script', 'verde', 'Responde.');
+    if (r.activador === true) poner('Activador de los avisos', 'verde', 'comprobarAvisos está instalado (cada 15 minutos).');
+    else if (r.activador === false) poner('Activador de los avisos', 'rojo', 'No hay activador: no sale ningún aviso automático.', 'Abre el editor del Apps Script y ejecuta «instalarActivador» una vez.');
+    else poner('Activador de los avisos', 'gris', 'No se ha podido comprobar.', 'Abre el editor del Apps Script → Activadores.');
+    const m = r.minutosDesdePasada;
+    if (m === null) poner('Última pasada de avisos', 'rojo', 'No consta ninguna.', 'Comprueba el activador. En el editor del Apps Script → Ejecuciones verás si da error.');
+    else poner('Última pasada de avisos', m <= 20 ? 'verde' : m <= 60 ? 'ambar' : 'rojo', `${r.ultimaPasada} (hace ${m} min).`,
+      m <= 20 ? '' : 'Debería ser cada 15 minutos: en el editor del Apps Script → Ejecuciones verás si comprobarAvisos falla.');
+    const d = r.dispositivos;
+    if (d.activos === null) poner('Notificaciones activas', 'gris', 'No se ha podido leer la pestaña Dispositivos.');
+    else poner('Notificaciones activas', d.activos ? 'verde' : 'ambar', `${d.activos} de ${d.cuentas} cuentas las tienen activas en algún móvil (${d.conDatos} con datos).`,
+      d.activos ? '' : 'Que cada uno abra la app instalada y active las notificaciones desde su perfil.');
+  }
+
+  // Supabase y la temporada en curso
+  const sb = supabase.status === 'fulfilled' ? supabase.value : null;
+  if (!sb) poner('Supabase', 'rojo', `No responde: ${supabase.reason?.message || 'error'}.`, 'Mira el panel de Supabase (¿proyecto pausado?) o status.supabase.com.');
+  else poner('Supabase', sb.ms < 1500 ? 'verde' : 'ambar', `Responde en ${sb.ms} ms.`, sb.ms < 1500 ? '' : 'Va lento; si sigue así, mira status.supabase.com.');
+  const id = sb?.temporada;
+  if (!id) poner('Temporada en curso', 'rojo', 'No se sabe cuál es.', 'Comprueba Supabase; la temporada en curso se cambia con el pistoletazo (Temporada).');
+  else {
+    const t = TEMPORADAS.find(x => x.id === id);
+    const enWeb = !!t?.hoja, enScript = r ? r.hojaTemporada : null;
+    const ok = enWeb && enScript !== false;
+    poner('Temporada en curso', ok ? 'verde' : 'rojo', `${t?.etiqueta ?? id} (${id})${enWeb ? '' : ': sin hoja en ajustes.js'}${enScript === false ? ': el Apps Script no le encuentra hoja' : ''}.`,
+      ok ? '' : 'Añade su hoja en ajustes.js (Temporada → «Crear hoja para una temporada nueva» te da la línea). El Apps Script la lee en 10 minutos.');
+  }
+  return lista;
+}
+
+const ICONO_SEMAFORO = { verde: '●', ambar: '●', rojo: '●', gris: '○' };
+async function pintarEstado() {
+  const caja = document.querySelector('[data-pa-estado]');
+  if (!caja) return;
+  caja.innerHTML = nota('Comprobando…');
+  const lista = await semaforos();
+  if (!document.contains(caja)) return;
+  caja.innerHTML = `<ul class="pa-semaforos">${lista.map(x => `
+      <li class="pa-semaforo pa-semaforo--${x.color}">
+        <span class="pa-semaforo__luz" aria-hidden="true">${ICONO_SEMAFORO[x.color]}</span>
+        <div><b>${escaparApp(x.nombre)}</b> <span>${escaparApp(x.linea)}</span>
+          ${x.hacer ? `<p class="pa-semaforo__hacer">Qué hacer: ${escaparApp(x.hacer)}</p>` : ''}</div>
+      </li>`).join('')}</ul>
+    <p class="pa-nota">Comprobado a las ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.</p>`;
 }
 
 /* ── Notificaciones ──────────────────────────────────────────────────────── */
@@ -340,7 +474,8 @@ const PINTAR = {
   temporada: {
     html: () => tarjeta('Votación de la Temporada 2', htmlVotacion())
       + tarjeta('Recuento en vivo', `${nota('Con nombres: solo lo ves tú. Se actualiza solo cada 15 segundos.')}<div data-pa-recuento>Mirando…</div>`)
-      + tarjeta('Pistoletazo', htmlPistoletazo()),
+      + tarjeta('Pistoletazo', htmlPistoletazo())
+      + tarjeta('Crear hoja para una temporada nueva', htmlCrearHoja()),
     despues: () => {
       pintarRecuento();
       clearInterval(recuentoTimer);
@@ -357,6 +492,11 @@ const PINTAR = {
     html: () => tarjeta('Cuentas', `${nota('Quién puede entrar en la app. El código no se guarda nunca: solo su huella.')}<div data-admin-usuarios></div>`),
     despues: () => { pintarUsuariosAdmin(); pedirCuentas().then(l => { if (l && seccionActual === 'usuarios') pintarUsuariosAdmin(); }); },
   },
+  estado: {
+    html: () => tarjeta('Estado del sistema', `${nota('Solo lectura. Verde: bien; ámbar: mirar; rojo: algo no funciona (con qué hacer).')}
+        <button class="pa-boton" type="button" data-pa-estado-ver>Volver a comprobar</button><div data-pa-estado></div>`),
+    despues: () => { pintarEstado(); },
+  },
   notificaciones: {
     html: () => tarjeta('Enviar notificación', htmlEnviar())
       + tarjeta('Próximos avisos automáticos', `${nota('Los avisos del calendario se envían en pasadas cada 15 minutos. Aquí ves lo que saldrá en la próxima pasada, todavía sin enviar.')}
@@ -372,16 +512,53 @@ const PINTAR = {
 };
 
 /* ── Arranque ────────────────────────────────────────────────────────────── */
-function bloquear(mensaje) {
-  document.querySelector('[data-pa]').innerHTML = `<div class="pa-bloqueo"><h1 class="pa-h1">Portal de admin</h1><p>${mensaje}</p>
-    <a class="pa-boton pa-boton--principal" href="./#inicio">Ir a la app</a></div>`;
+function bloquear(mensaje, boton = true) {
+  seccionActual = null;
+  document.querySelector('[data-pa-menu]').hidden = true;
+  document.querySelector('[data-pa-main]').innerHTML = `<div class="pa-bloqueo"><h1 class="pa-h1">Portal de admin</h1><p>${mensaje}</p>
+    ${boton ? '<a class="pa-boton pa-boton--principal" href="./#inicio">Ir a la app</a>' : ''}</div>`;
+}
+
+// Qué se enseña según tus permisos. Se repite al llegar la lista de cuentas de Supabase y cuando
+// cambian (también los tuyos desde Usuarios)
+let cuentasDelServidor = false;
+function decidirPortal() {
+  pintarQuien();
+  if (!getSessionPlayer() || !getSessionCode()) { bloquear('Entra en la app con tu código y vuelve aquí desde tu perfil.'); return; }
+  if (!tienePermiso()) {
+    if (!cuentasDelServidor) bloquear('Comprobando tus permisos…', false);
+    else bloquear('No tienes ningún permiso de admin. Pídeselo a quien lleve los usuarios.');
+    return;
+  }
+  const visibles = seccionesVisibles();
+  const menu = document.querySelector('[data-pa-menu]');
+  menu.hidden = false;
+  menu.innerHTML = visibles.map(s => `<button type="button" data-pa-ir="${s.id}">${s.titulo}</button>`).join('');
+  if (seccionActual && visibles.some(s => s.id === seccionActual)) {
+    menu.querySelectorAll('[data-pa-ir]').forEach(b => b.setAttribute('aria-current', b.dataset.paIr === seccionActual ? 'page' : 'false'));
+    return;
+  }
+  let inicial = location.hash.slice(1);
+  if (!inicial) { try { inicial = localStorage.getItem(SECCION_KEY) || ''; } catch { /* sin almacenamiento */ } }
+  ir(inicial);
+}
+function appCambioPermisos() { decidirPortal(); }
+
+/* ── Claro, oscuro o el del sistema (guardado en este dispositivo) ───────── */
+const TEMA_KEY = 'SL_PORTAL_TEMA';
+function ponerTema(tema) {
+  if (!['claro', 'oscuro', 'sistema'].includes(tema)) tema = 'sistema';
+  document.documentElement.dataset.tema = tema;
+  try { localStorage.setItem(TEMA_KEY, tema); } catch { /* sin persistencia */ }
+  const sel = document.querySelector('[data-pa-tema]');
+  if (sel) sel.value = tema;
 }
 
 function initPortal() {
-  pintarQuien();
-  if (!getSessionPlayer() || !getSessionCode()) { bloquear('Entra en la app con tu código y vuelve aquí desde tu perfil.'); return; }
-  if (!esAdminLiga()) { bloquear('Solo para admins.'); return; }
-  document.querySelector('[data-pa-menu]').innerHTML = SECCIONES.map(s => `<button type="button" data-pa-ir="${s.id}">${s.titulo}</button>`).join('');
+  let tema = 'sistema';
+  try { tema = localStorage.getItem(TEMA_KEY) || 'sistema'; } catch { /* sin almacenamiento */ }
+  ponerTema(tema);
+  document.querySelector('[data-pa-tema]')?.addEventListener('change', e => ponerTema(e.target.value));
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-pa-ir]');
     if (b) { ir(b.dataset.paIr); return; }
@@ -418,20 +595,24 @@ function initPortal() {
       script({ action: 'notificacionPrueba' }).then(r => { s.textContent = r.mensaje; pintarUltimos(); }, err => { s.textContent = err.message; });
       return;
     }
-    if (e.target.closest('[data-pa-reparar]')) { salidaDe('reparar').textContent = 'Reparando…'; pushReiniciar(); }
+    if (e.target.closest('[data-pa-reparar]')) { salidaDe('reparar').textContent = 'Reparando…'; pushReiniciar(); return; }
+    if (e.target.closest('[data-pa-estado-ver]')) { pintarEstado(); return; }
+    if (e.target.closest('[data-pa-copiar-linea]')) {
+      const linea = document.querySelector('[data-pa-linea]')?.textContent ?? '';
+      navigator.clipboard?.writeText(linea).then(() => avisoApp('Línea copiada', 'ok'), () => avisoApp('No se ha podido copiar: selecciónala a mano.'));
+    }
   });
   document.addEventListener('submit', e => {
-    if (!e.target.matches('[data-pa-enviar]')) return;
-    e.preventDefault();
-    enviarNotificacion(e.target);
+    if (e.target.matches('[data-pa-enviar]')) { e.preventDefault(); enviarNotificacion(e.target); return; }
+    if (e.target.matches('[data-pa-crear-hoja]')) { e.preventDefault(); crearHoja(e.target); }
   });
   initCuentas();
   initPartidos();
   initPush();
-  pedirCuentas();
-  let inicial = location.hash.slice(1);
-  if (!inicial) { try { inicial = localStorage.getItem(SECCION_KEY) || ''; } catch { /* sin almacenamiento */ } }
-  ir(inicial);
+  // Con lo guardado en el móvil, ya; con la lista de Supabase (permisos al día), otra vez
+  cuentasDelServidor = false;
+  decidirPortal();
+  pedirCuentas().finally(() => { cuentasDelServidor = true; decidirPortal(); });
 }
 
 initPortal();

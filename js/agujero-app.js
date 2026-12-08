@@ -261,8 +261,8 @@ function mostrarAgujero() {
   }
   agujeroPedido = true;
   if (agujeroVista) return;
-  // El modo prueba, solo para el admin; para los demás, #agujero-prueba es el agujero de siempre
-  agujeroPrueba = location.hash === HASH_PRUEBA && esAdminLiga();
+  // El modo prueba, solo con el permiso de Temporada; para los demás, #agujero-prueba es el agujero de siempre
+  agujeroPrueba = location.hash === HASH_PRUEBA && tienePermiso('temporada');
   agujeroHash = esHashAgujero(location.hash) ? location.hash : '#agujero';
   pruebaVoto = null;
   const capa = document.createElement('div');

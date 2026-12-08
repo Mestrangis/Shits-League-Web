@@ -2569,3 +2569,13 @@ Con `rendimiento-liga.mjs` (412×915, CPU ×4, «4G lenta», 3 pasadas), la vers
 - **Solo avisa de la temporada en curso,** y sin saber cuál es no envía nada.
 - **«A todos» es por segmento de OneSignal,** probando sus dos nombres posibles; a personas, por `external_id` (el nombre del login). La hoja se traduce por la ficha: nombre o alias.
 - **`Authorization: Key`:** el `Bearer` de antes no es el formato documentado.
+
+## Shits League: permisos por secciones, temporadas en ajustes.js y estado del sistema
+
+- **Los permisos son una columna `usuarios.permisos` en Supabase** (temporada, partidos, usuarios, notificaciones, rush). Es la única fuente: se acabaron `admins` en `ajustes.js` y `HUELLAS_ADMIN` en `votos.gs`. La web solo enseña lo que toca; quien comprueba es el servidor (`sl_exigir_permiso` en Supabase y `SECCION_DE_ACCION` en el Apps Script, que pregunta a Supabase sin caché en cada operación).
+- **«Rush» es el `es_admin` de siempre:** un disparador lo pone a partir de los permisos, para que el juego no cambie.
+- **Siempre queda alguien con el permiso de Usuarios:** `sl_admin_permisos` y `sl_admin_quitar_cuenta` lo comprueban con un candado, y solo cuentan cuentas activas, no bots y con código.
+- **El Apps Script lee las temporadas de `ajustes.js` publicado** (10 minutos de caché y, si falla, la última copia buena; sin ninguna copia no adivina hojas). Una temporada nueva solo se añade en `ajustes.js`.
+- **«Crear hoja para una temporada nueva»** copia la hoja de la temporada en curso, deja solo las cabeceras y la comparte como lectura con el enlace. Necesita permiso de Drive: la primera vez, `autorizar` desde el editor del script.
+- **«Estado del sistema»** se ve con cualquier permiso y solo lee. La última pasada de avisos se guarda en `avisos:ultimaPasada` (el simulacro no cuenta).
+- **Capturas del manual:** `herramientas/capturas-manual.mjs`, todo de mentira (el Apps Script corre en `gas-falso.mjs`) y con un seguro que no deja pasar ninguna escritura ni notificación.
