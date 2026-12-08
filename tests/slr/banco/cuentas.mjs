@@ -27,7 +27,8 @@ function png(ancho, alto) {
 }
 
 const cuenta = (nombre, codigo, foto = '') => ({ nombre, huella: sha(codigo), foto });
-const BASE = () => [cuenta('Marcos', 'codigo-marcos'), cuenta('Hugo', 'codigo-hugo'), cuenta('Zeta', 'codigo-zeta', 'https://x.test/zeta.jpg')];
+// Marcos, con el permiso de Usuarios (el que pide la sección)
+const BASE = () => [{ ...cuenta('Marcos', 'codigo-marcos'), permisos: ['usuarios'] }, cuenta('Hugo', 'codigo-hugo'), cuenta('Zeta', 'codigo-zeta', 'https://x.test/zeta.jpg')];
 
 async function abrir(navegador, { sesion = null, codigo = null, red: redInicial = {} } = {}) {
   const ctx = await navegador.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });

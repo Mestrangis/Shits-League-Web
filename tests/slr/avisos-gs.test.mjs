@@ -287,7 +287,7 @@ test('admin: lista y prueba solo con el código de un admin', () => {
   assert.ok(Array.isArray(g.votar({ action: 'simulacroAvisos', codigo: 'codigo-de-prueba' }).avisos));
 });
 
-test('script y web dicen lo mismo: calendario, usuarios y admins', () => {
+test('script y web dicen lo mismo: calendario y usuarios', () => {
   const gs = raiz('apps-script/votos.gs'), ajustes = raiz('ajustes.js');
   const id = ajustes.match(/calendario: '([^']+)'/)[1];
   assert.ok(gs.includes(`CALENDARIO_ID = '${id}'`));
@@ -297,11 +297,6 @@ test('script y web dicen lo mismo: calendario, usuarios y admins', () => {
   for (const { nombre, huella } of nombres) {
     assert.ok(gs.includes(`'${nombre}'`), nombre);
     assert.ok(gs.includes(`'${huella}': '${nombre}'`), `${nombre} en HUELLAS_JUGADORES`);
-  }
-  const admins = ajustes.match(/admins: \[([^\]]*)\]/)[1].match(/'[^']+'/g).map(s => s.slice(1, -1));
-  for (const a of admins) {
-    const { huella } = nombres.find(n => n.nombre === a);
-    assert.ok(gs.includes(`'${huella}': '${a}'`), `${a} también en HUELLAS_ADMIN`);
   }
   assert.ok(!/⚽|🏆/.test(gs.slice(gs.indexOf('── Notificaciones'))), 'sin emojis en los textos');
 });

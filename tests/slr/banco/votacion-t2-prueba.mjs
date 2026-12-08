@@ -2,6 +2,7 @@
 //   node tests/slr/banco/votacion-t2-prueba.mjs   (servidor en http://localhost:3000)
 // Con la fase real en «agujero», como estará hasta abrir la votación.
 import { chromium } from 'playwright';
+import { createHash } from 'node:crypto';
 import { crearGas, CAB_JUGADORES, CAB_JORNADAS, CAB_VOTACIONES, CAB_MVPS } from '../gas-falso.mjs';
 
 let ok = 0, mal = 0;
@@ -18,17 +19,21 @@ const navegador = await chromium.launch();
 try {
   const ctx = await navegador.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   const posts = [];
-  await ctx.addInitScript(() => {
+  // El modo prueba pide el permiso de Temporada (el de la lista de cuentas guardada y la de Supabase)
+  const cuentas = [{ nombre: 'Marcos', huella: createHash('sha256').update('codigo-marcos').digest('hex'), foto: '', permisos: ['temporada'] }];
+  await ctx.addInitScript(l => {
     if (window !== window.top || sessionStorage.getItem('__listo')) return;
     sessionStorage.setItem('__listo', '1');
     localStorage.setItem('SESSION_PLAYER', 'Marcos');
     localStorage.setItem('SESSION_CODE', 'codigo-marcos');
-  });
+    localStorage.setItem('SL_CUENTAS', JSON.stringify(l));
+  }, cuentas);
   await ctx.route('**/sheets.googleapis.com/**', r => r.fulfill({ status: 400, contentType: 'application/json', headers: CORS, body: '{}' }));
   for (const sitio of ['**/www.googleapis.com/**', '**/res.cloudinary.com/**', '**/onesignal.com/**', '**/*youtube*.com/**', '**/i.ytimg.com/**']) await ctx.route(sitio, r => r.abort());
   await ctx.route('**/*.supabase.co/**', r => {
     const url = r.request().url();
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    if (url.includes('rpc/sl_cuentas')) return r.fulfill(json(cuentas));
     if (url.includes('clave=eq.agujero')) return r.fulfill(json([{ valor: gas.estado.agujero }]));
     if (url.includes('clave=eq.temporada_en_curso')) return r.fulfill(json([{ valor: '24-26' }]));
     return r.abort();

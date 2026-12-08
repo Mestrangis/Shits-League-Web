@@ -25,14 +25,6 @@ test('la URL y la clave pública son las de js/slr/config.js', () => {
   assert.ok(a.ev('SUPABASE_PUBLICO.key').startsWith('sb_publishable_'), 'solo la clave pública');
 });
 
-test('las hojas son las mismas en la web y en el Apps Script', () => {
-  const gs = raiz('apps-script/votos.gs');
-  const a = cargar();
-  for (const id of a.ev(`TEMPORADAS.filter(t => !t.imagenes).map(t => t.id).join()`).split(',')) {
-    assert.ok(gs.includes(`'${id}': '${a.ev(`temporadaPorId('${id}').hoja`)}'`), id);
-  }
-});
-
 test('antes del pistoletazo: 24/26 en curso, 26/27 próxima', () => {
   assert.equal(modos(cargar()), '26-27:proxima,24-26:en_curso,23-24:imagenes');
   assert.equal(cargar().ev('temporadaProxima().id'), '26-27');

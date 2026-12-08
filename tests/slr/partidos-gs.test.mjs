@@ -41,8 +41,8 @@ const comoObjeto = (g, f) => Object.fromEntries(cabecera(g).map((c, i) => [c, g.
 test('solo el admin: sin código o con el de otro, nada', () => {
   const { g } = montar();
   for (const action of ['partidosAdmin', 'guardarPartido', 'borrarPartido', 'proponerFecha', 'quitarFecha']) {
-    assert.equal(g.votar({ action, temporada: '24-26' }).error, 'Solo para el admin', action);
-    assert.equal(g.votar({ action, temporada: '24-26', codigo: 'otro' }).error, 'Solo para el admin', action);
+    assert.equal(g.votar({ action, temporada: '24-26' }).error, 'No tienes permiso para esto', action);
+    assert.equal(g.votar({ action, temporada: '24-26', codigo: 'otro' }).error, 'No tienes permiso para esto', action);
   }
   assert.equal(g.hojas.Jornadas.length, 4);
 });

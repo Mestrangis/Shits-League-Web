@@ -12,11 +12,17 @@ const sha = t => createHash('sha256').update(t).digest('hex');
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const json = (cuerpo, status = 200) => ({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(cuerpo) });
 const URL_APP = 'http://localhost:3000/';
+const TODOS_PERMISOS = ['temporada', 'partidos', 'usuarios', 'notificaciones', 'rush'];
 
 const gas = crearGas({ Jugadores: [CAB_JUGADORES], Jornadas: [CAB_JORNADAS], Votaciones: [CAB_VOTACIONES], MVPs: [CAB_MVPS] }, { enCurso: '24-26' });
 gas.fijarAgujero({ fase: 'agujero', pregunta: '¿Temporada 2?' });
-gas.fijarHuellaAdmin('codigo-marcos');
-const CUENTAS = [{ nombre: 'Marcos', huella: sha('codigo-marcos'), foto: '' }, { nombre: 'Hugo', huella: sha('codigo-hugo'), foto: '' }];
+// Los permisos, en Supabase (sl_cuentas): Marcos todos, Ana solo Partidos, Hugo ninguno. El Apps Script lee la misma lista
+const TODOS = ['temporada', 'partidos', 'usuarios', 'notificaciones', 'rush'];
+const CUENTAS = [{ nombre: 'Marcos', huella: sha('codigo-marcos'), foto: '', permisos: [...TODOS] },
+  { nombre: 'Hugo', huella: sha('codigo-hugo'), foto: '', permisos: [] }, { nombre: 'Ana', huella: sha('codigo-ana'), foto: '', permisos: ['partidos'] }];
+gas.fijarCuentas(CUENTAS);
+const cuentaDeToken = t => CUENTAS.find(c => `tok-${c.nombre}` === t);
+const conPermiso = (t, p) => cuentaDeToken(t)?.permisos.includes(p);
 const red = { rpc: [] };
 
 async function abrir(navegador, { jugador = null, codigo = null, ancho = 1280, alto = 860, ruta = 'admin.html' } = {}) {
@@ -39,9 +45,19 @@ async function abrir(navegador, { jugador = null, codigo = null, ancho = 1280, a
       return quien ? r.fulfill(json({ tiene_acceso: true, token: `tok-${quien.nombre}`, usuario: { nombre: quien.nombre } })) : r.fulfill(json({ message: 'Código incorrecto' }, 403));
     }
     if (url.includes('rpc/slr_yo')) return r.fulfill(json({ liga_principal: { id: 'liga-1' }, ligas: [] }));
+    if (url.includes('rpc/sl_admin_permisos')) {
+      // Como el servidor: permiso de Usuarios y siempre queda alguien con él
+      if (!conPermiso(cuerpo.token, 'usuarios')) return r.fulfill(json({ message: 'No tienes permiso para esto (usuarios)', code: '42501' }, 403));
+      const c = CUENTAS.find(x => x.nombre === cuerpo.nombre);
+      if (!cuerpo.permisos.includes('usuarios') && !CUENTAS.some(x => x !== c && x.permisos.includes('usuarios'))) {
+        return r.fulfill(json({ message: 'Tiene que quedar al menos una cuenta con el permiso de Usuarios', code: 'P0001' }, 400));
+      }
+      c.permisos = [...new Set(cuerpo.permisos)].sort();
+      return r.fulfill(json(CUENTAS));
+    }
     if (url.includes('rpc/slr_admin_agujero')) {
-      // Como el servidor: solo el admin
-      if (cuerpo.token !== 'tok-Marcos') return r.fulfill(json({ message: 'Solo los admin', code: '42501' }, 403));
+      // Como el servidor: con el permiso de Temporada
+      if (!conPermiso(cuerpo.token, 'temporada')) return r.fulfill(json({ message: 'No tienes permiso para esto (temporada)', code: '42501' }, 403));
       gas.fijarAgujero({ fase: cuerpo.fase, pregunta: cuerpo.pregunta });
       return r.fulfill(json({ fase: cuerpo.fase, pregunta: cuerpo.pregunta }));
     }
@@ -91,13 +107,34 @@ try {
     check((await texto(S.page, '.pa-bloqueo')).includes('Entra en la app con tu código'), 'sin sesión: «Entra en la app con tu código…»');
     const H = await abrir(navegador, { jugador: 'Hugo', codigo: 'codigo-hugo' });
     paginas.push(['portal Hugo', H]);
-    check((await texto(H.page, '.pa-bloqueo')).includes('Solo para admins'), 'un jugador: «Solo para admins»');
+    check(await esperar(H.page, '.pa-bloqueo', 'No tienes ningún permiso de admin'), 'un jugador sin permisos: «No tienes ningún permiso de admin»', await texto(H.page, '.pa-bloqueo'));
     check(await H.page.$('[data-pa-ir]') === null, 'sin secciones');
     // Aunque se salte la página, el servidor no le deja
     const r = await H.page.evaluate(() => postScript({ action: 'enviarNotificacionAdmin', codigo: getSessionCode(), titulo: 'x', a: 'todos' }).then(() => 'enviada', e => e.message));
-    check(r === 'Solo para el admin', 'y el Apps Script rechaza su envío', r);
+    check(r === 'No tienes permiso para esto', 'y el Apps Script rechaza su envío', r);
     const s = await H.page.evaluate(() => fetch(`${SUPABASE_PUBLICO.url}/rest/v1/rpc/slr_admin_agujero`, { method: 'POST', headers: { apikey: SUPABASE_PUBLICO.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'tok-Hugo', liga_id: 'liga-1', fase: 'votacion', pregunta: 'x' }) }).then(r => r.status));
     check(s === 403 && gas.estado.agujero.fase === 'agujero', 'y Supabase, su cambio de fase');
+  }
+
+  console.log('\n== Solo con el permiso de Partidos');
+  {
+    const A = await abrir(navegador, { jugador: 'Ana', codigo: 'codigo-ana', ruta: 'admin.html#usuarios' });
+    paginas.push(['portal Ana', A]);
+    await A.page.waitForSelector('[data-pa-ir]');
+    const menu = await A.page.$$eval('[data-pa-ir]', b => b.map(x => x.textContent));
+    check(menu.join() === 'Partidos,Estado del sistema', 've solo Partidos (y el estado del sistema)', menu.join());
+    check(A.page.url().endsWith('#partidos') && await A.page.$('[data-pp-form]') !== null, 'pedir #usuarios la lleva a Partidos', A.page.url());
+    check(await esperar(A.page, '[data-pp-lista]', 'Aún no hay ninguno'), 'y Partidos funciona con su permiso');
+    const r = await A.page.evaluate(() => postScript({ action: 'enviarNotificacionAdmin', codigo: getSessionCode(), titulo: 'x', a: 'todos' }).then(() => 'enviada', e => e.message));
+    check(r === 'No tienes permiso para esto', 'el Apps Script no le deja enviar notificaciones', r);
+    const s = await A.page.evaluate(p => fetch(`${SUPABASE_PUBLICO.url}/rest/v1/rpc/sl_admin_permisos`, { method: 'POST', headers: { apikey: SUPABASE_PUBLICO.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'tok-Ana', nombre: 'Ana', permisos: p }) }).then(r => r.status).catch(() => 0), TODOS_PERMISOS);
+    check(s === 403, 'ni darse permisos en Supabase', String(s));
+    const B = await abrir(navegador, { jugador: 'Ana', codigo: 'codigo-ana', ancho: 390, ruta: '' });
+    paginas.push(['app Ana', B]);
+    await B.page.waitForSelector('#sessionBtn.session-btn--logged');
+    await B.page.click('#sessionBtn');
+    await B.page.waitForSelector('#sessionModal.open');
+    check(await B.page.waitForFunction(() => !document.getElementById('sessionAdmin').hidden, null, { timeout: 8000 }).then(() => true, () => false), 'en la app, con un permiso, ve «Portal de admin» en el perfil');
   }
 
   console.log('\n== El portal, en el ordenador');
@@ -106,7 +143,7 @@ try {
   {
     const { page } = P;
     const menu = await page.$$eval('[data-pa-ir]', b => b.map(x => x.textContent));
-    check(menu.join() === 'Temporada,Partidos,Usuarios,Notificaciones', 'secciones: Temporada, Partidos, Usuarios y Notificaciones', menu.join());
+    check(menu.join() === 'Temporada,Partidos,Usuarios,Notificaciones,Estado del sistema', 'con todos los permisos: las cinco secciones', menu.join());
     const lados = await page.evaluate(() => { const m = document.querySelector('.pa-menu').getBoundingClientRect(), p = document.querySelector('.pa-main').getBoundingClientRect(); return m.right <= p.left + 1; });
     check(lados, 'en el ordenador, la barra lateral a la izquierda');
 
@@ -130,14 +167,24 @@ try {
     // Usuarios
     await page.click('[data-pa-ir="usuarios"]');
     await page.waitForSelector('[data-admin-usuarios] [data-cuenta]');
-    check((await page.$$eval('[data-admin-usuarios] [data-cuenta]', l => l.map(x => x.dataset.cuenta))).join() === 'Marcos,Hugo', 'Usuarios: la lista de cuentas');
+    check((await page.$$eval('[data-admin-usuarios] [data-cuenta]', l => l.map(x => x.dataset.cuenta))).join() === 'Marcos,Hugo,Ana', 'Usuarios: la lista de cuentas');
     check(await page.$('[data-nueva-crear]') !== null, 'y el formulario para añadir');
+    const marcadas = nombre => page.$$eval(`[data-cuenta="${nombre}"] [data-cuenta-permiso]:checked`, l => l.map(x => x.value).join());
+    check(await marcadas('Marcos') === TODOS.join() && await marcadas('Ana') === 'partidos' && await marcadas('Hugo') === '', 'cada cuenta con sus casillas de permiso');
+    await page.check('[data-cuenta="Hugo"] [data-cuenta-permiso][value="notificaciones"]');
+    check(await esperar(page, '[data-cuenta="Hugo"] [data-cuenta-salida]', 'Permisos de Hugo: Notificaciones'), 'marcar una casilla lo guarda', await texto(page, '[data-cuenta="Hugo"] [data-cuenta-salida]'));
+    const pedido = red.rpc.filter(x => x.fn === 'sl_admin_permisos').at(-1)?.cuerpo;
+    check(pedido?.token === 'tok-Marcos' && pedido?.nombre === 'Hugo' && pedido?.permisos.join() === 'notificaciones', 'con tu sesión y los permisos de esa fila', JSON.stringify(pedido));
+    check(gas.votar({ action: 'ultimosAvisos', codigo: 'codigo-hugo' }).ok === true, 'y el Apps Script ya le deja (Notificaciones)');
+    await page.uncheck('[data-cuenta="Marcos"] [data-cuenta-permiso][value="usuarios"]');
+    check(await esperar(page, '[data-cuenta="Marcos"] [data-cuenta-salida]', 'Tiene que quedar al menos una cuenta con el permiso de Usuarios'), 'quitar Usuarios al último que lo tiene: no', await texto(page, '[data-cuenta="Marcos"] [data-cuenta-salida]'));
+    check(await page.$eval('[data-cuenta="Marcos"] [data-cuenta-permiso][value="usuarios"]', x => x.checked) && CUENTAS[0].permisos.includes('usuarios'), 'y la casilla vuelve a estar marcada');
 
     // Notificaciones
     await page.click('[data-pa-ir="notificaciones"]');
     check((await texto(page, '.pa-main')).includes('Los avisos del calendario se envían en pasadas cada 15 minutos. Aquí ves lo que saldrá en la próxima pasada, todavía sin enviar.'), '«Próximos avisos automáticos» con su explicación');
     check(await esperar(page, '[data-pa-proximos]', 'Temporada 24-26'), 'y lo que saldría');
-    check(await page.waitForFunction(() => document.querySelectorAll('[data-pa-dispositivos] tbody tr').length === 18, null, { timeout: 10000 }).then(() => true, () => false), 'quién tiene la app: las 18 cuentas');
+    check(await page.waitForFunction(n => document.querySelectorAll('[data-pa-dispositivos] tbody tr').length === n, CUENTAS.length, { timeout: 10000 }).then(() => true, () => false), 'quién tiene la app: todas las cuentas');
 
     await page.fill('[data-pa-enviar] [name="titulo"]', 'Prueba del portal');
     await page.fill('[data-pa-enviar] [name="texto"]', 'Solo para mí');

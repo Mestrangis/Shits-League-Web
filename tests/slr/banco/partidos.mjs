@@ -24,8 +24,9 @@ const gas = crearGas({
   Votaciones: [CAB_VOTACIONES, fila(CAB_VOTACIONES, { id: '1', fecha: dia(20), hora: '18:00', lugar: 'Codema', jugadores_si: 'Nico, Marcos', jugadores_no: 'Hugo' })],
   MVPs: [CAB_MVPS],
 }, { enCurso: '24-26' });
-gas.fijarHuellaAdmin('codigo-marcos');
-const CUENTAS = ['Marcos', 'Hugo', 'Nicolás', 'Enzo', 'Mateo', 'Jorge'].map(nombre => ({ nombre, huella: sha(`codigo-${nombre.toLowerCase()}`), foto: '' }));
+// Marcos, con el permiso de Partidos (y nada más: no hace falta otro); el resto, sin permisos
+const CUENTAS = ['Marcos', 'Hugo', 'Nicolás', 'Enzo', 'Mateo', 'Jorge'].map(nombre => ({ nombre, huella: sha(`codigo-${nombre.toLowerCase()}`), foto: '',
+  permisos: nombre === 'Marcos' ? ['partidos'] : [] }));
 gas.fijarCuentas(CUENTAS);
 const subidas = [];
 
@@ -71,8 +72,9 @@ try {
   const { page } = A;
 
   console.log('\n== La sección');
+  await page.waitForSelector('[data-pa-ir]');
   const menu = await page.$$eval('[data-pa-ir]', b => b.map(x => x.textContent));
-  check(menu.join() === 'Temporada,Partidos,Usuarios,Notificaciones', 'en el menú, «Partidos» tras Temporada', menu.join());
+  check(menu.join() === 'Partidos,Estado del sistema', 'con solo el permiso de Partidos, solo Partidos (y el estado)', menu.join());
   check(await esperar(page, '[data-pp-fechas]', 'Codema'), 'fechas propuestas con su recuento');
   const recuento = await texto(page, '[data-pp-fechas] tbody tr');
   check(recuento.includes('2 Nicolás, Marcos') && recuento.includes('1 Hugo') && recuento.includes('Enzo'), 'puede / no puede / falta, con nombres', recuento);
@@ -184,9 +186,9 @@ try {
 
   console.log('\n== Permisos');
   const H = await abrir(navegador, { jugador: 'Hugo' });
-  check((await texto(H.page, '.pa-bloqueo')).includes('Solo para admins'), 'un jugador no ve el portal');
+  check(await esperar(H.page, '.pa-bloqueo', 'No tienes ningún permiso'), 'un jugador sin permisos no ve el portal');
   const r = await H.page.evaluate(() => postScript({ action: 'guardarPartido', codigo: getSessionCode(), guardar: true, partido: {} }).then(() => 'guardado', e => e.message));
-  check(r === 'Solo para el admin', 'y el Apps Script no le deja escribir', r);
+  check(r === 'No tienes permiso para esto', 'y el Apps Script no le deja escribir', r);
   await H.ctx.close();
 
   console.log('\n== En el móvil');

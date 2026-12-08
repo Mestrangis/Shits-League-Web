@@ -2,11 +2,61 @@
 // La clave privada de OneSignal NO está aquí: va en las propiedades del script (ONESIGNAL_API_KEY).
 const SECRET   = 'pissleague';
 const ZONA     = 'Europe/Madrid';
-// La hoja de cada temporada, de la más vieja a la más nueva (las mismas que js/temporadas.js)
-const HOJAS = {
-  '24-26': '1EHGrFt2Y3QDCOdSV3fVgWvspzXYcir4SmDxOezdSLRY',
-  '26-27': '1UW3JRsjC8DHPsMwz9LjyRrqPo2SVTBUtiLkpL8LqCIg',
-};
+// Las temporadas y su hoja salen de ajustes.js, el publicado en la web: una temporada nueva solo
+// se añade allí. Se guardan 10 minutos en la caché del script y, si la web no responde o el archivo
+// tiene un error, se usa la última copia buena (propiedad ajustes:temporadas).
+const URL_AJUSTES = 'https://mestrangis.github.io/Shits-League-Web/ajustes.js';
+const COPIA_TEMPORADAS = 'ajustes:temporadas';
+let temporadasDeEstaPasada = null;
+
+// [{ id, hoja }] de la más vieja a la más nueva, a partir del texto de ajustes.js; null si no vale.
+// Solo las que tienen hoja (las de archivo, con imágenes, no)
+function temporadasDeAjustes(texto) {
+  let ajustes = null;
+  try {
+    ajustes = new Function(`"use strict";\n${texto}\n;return typeof AJUSTES === 'undefined' ? null : AJUSTES;`)();
+  } catch (err) {
+    console.warn('ajustes.js no se puede leer: ' + err.message);
+    return null;
+  }
+  if (!ajustes || !Array.isArray(ajustes.temporadas)) return null;
+  const lista = ajustes.temporadas
+    .filter(t => t && typeof t.id === 'string' && /^\d{2}-\d{2}$/.test(t.id.trim()) && typeof t.hoja === 'string' && /^[\w-]*$/.test(t.hoja.trim()))
+    .map(t => ({ id: t.id.trim(), hoja: t.hoja.trim() }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return lista.some(t => t.hoja) ? lista : null;
+}
+
+// Las temporadas con hoja: la caché, la web o la última copia buena (en ese orden); [] si nada
+function temporadasConHoja() {
+  if (temporadasDeEstaPasada) return temporadasDeEstaPasada;
+  const cache = typeof CacheService !== 'undefined' ? CacheService.getScriptCache() : null;
+  try {
+    const guardadas = cache && cache.get(COPIA_TEMPORADAS);
+    if (guardadas) return (temporadasDeEstaPasada = JSON.parse(guardadas));
+  } catch (err) { /* sin caché */ }
+  const props = PropertiesService.getScriptProperties();
+  let leidas = null;
+  try {
+    const r = UrlFetchApp.fetch(`${URL_AJUSTES}?v=${Date.now()}`, { muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) leidas = temporadasDeAjustes(r.getContentText());
+  } catch (err) { console.warn('ajustes.js no responde: ' + err.message); }
+  if (leidas) {
+    const texto = JSON.stringify(leidas);
+    if (cache) cache.put(COPIA_TEMPORADAS, texto, 600);
+    if (props.getProperty(COPIA_TEMPORADAS) !== texto) props.setProperty(COPIA_TEMPORADAS, texto);
+    props.setProperty(COPIA_TEMPORADAS + ':leidas', String(Date.now()));
+    return (temporadasDeEstaPasada = leidas);
+  }
+  try {
+    const copia = JSON.parse(props.getProperty(COPIA_TEMPORADAS) || 'null');
+    if (Array.isArray(copia)) return (temporadasDeEstaPasada = copia);
+  } catch (err) { /* copia rota */ }
+  return (temporadasDeEstaPasada = []);
+}
+// La hoja de esa temporada: su id, '' si aún no tiene, undefined si no existe
+const hojaDe = id => { const t = temporadasConHoja().find(x => x.id === id); return t ? t.hoja : undefined; };
+const ordenTemporadas = () => temporadasConHoja().map(t => t.id);
 // De dónde sale la temporada en curso: la lectura pública de Supabase, sin nada secreto
 const SUPABASE_URL = 'https://vtqhefwspnqsjskqkxqg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VOrswpNPw1A9U4QoKEWdGQ_Rwr0DR4H';
@@ -20,7 +70,7 @@ function temporadaEnCurso() {
     });
     if (r.getResponseCode() !== 200) return null;
     const id = JSON.parse(r.getContentText())[0]?.valor;
-    return HOJAS[id] !== undefined ? id : null;
+    return hojaDe(id) !== undefined ? id : null;
   } catch (err) {
     return null;
   }
@@ -30,12 +80,12 @@ function temporadaEnCurso() {
 // mensaje es una app de antes de las temporadas: la 24/26. Una de archivo ya no se vota.
 function libroDeVotos(body) {
   const id = body.temporada || '24-26';
-  if (HOJAS[id] === undefined) return { error: 'Esa temporada no existe' };
-  if (!HOJAS[id]) return { error: 'Esa temporada aún no tiene hoja' };
-  const orden = Object.keys(HOJAS);
+  if (hojaDe(id) === undefined) return { error: 'Esa temporada no existe' };
+  if (!hojaDe(id)) return { error: 'Esa temporada aún no tiene hoja' };
+  const orden = ordenTemporadas();
   const curso = temporadaEnCurso();
   if (curso && orden.indexOf(id) < orden.indexOf(curso)) return { error: 'Esa temporada ya ha terminado: no se puede votar' };
-  return { libro: SpreadsheetApp.openById(HOJAS[id]) };
+  return { libro: SpreadsheetApp.openById(hojaDe(id)) };
 }
 
 function doPost(e) {
@@ -47,10 +97,12 @@ function doPost(e) {
     if (body.action === 'estadoDispositivo') return json(estadoDispositivo(body));
     if (body.action === 'votarAgujero') return json(votarAgujero(body));
     if (body.action === 'agujeroEstado') return json(agujeroEstado(body));
-    if (['listaDispositivos', 'notificacionPrueba', 'simulacroAvisos', 'agujeroRecuento', 'avisarAgujero', 'enviarNotificacionAdmin', 'ultimosAvisos',
-      'partidosAdmin', 'guardarPartido', 'borrarPartido', 'proponerFecha', 'quitarFecha'].includes(body.action)) {
-      const admin = adminDe(body);
-      if (!admin) return json({ ok: false, error: 'Solo para el admin' });
+    if (SECCION_DE_ACCION[body.action] !== undefined) {
+      // Cada acción, con el permiso de su sección (el de la cuenta del código, en Supabase)
+      const admin = permisoDe(body, SECCION_DE_ACCION[body.action]);
+      if (!admin) return json({ ok: false, error: 'No tienes permiso para esto' });
+      if (body.action === 'estadoSistema') return json(estadoSistema());
+      if (body.action === 'crearHojaTemporada') return json(crearHojaTemporada(body));
       if (body.action === 'listaDispositivos') return json(listaDispositivos());
       if (body.action === 'notificacionPrueba') return json(notificacionPrueba(admin));
       if (body.action === 'agujeroRecuento') return json({ ok: true, ...recuentoAgujero() });
@@ -222,8 +274,14 @@ const ICONO_APP = URL_APP + 'assets/icon-192.png';
 const INSIGNIA_APP = URL_APP + 'assets/insignia-96.png';   // la de la barra de estado en Android
 // El mismo que ajustes.js (calendario): este script no puede leer ese archivo
 const CALENDARIO_ID = '38a5afd4c120a661ffbf3e4392af235b395891931485fb16ebca3e152524e5c0@group.calendar.google.com';
-// Huella del código de cada admin. La web solo enseña los botones (ajustes.js → admins): quien manda es esto
-const HUELLAS_ADMIN = { '52e617dd6d2f75cb3bd76ca2eced4c582d83b6198ceb13a2ba6f6239164e51d2': 'Marcos' };
+// Qué permiso pide cada acción del portal de admin ('': cualquiera de ellos)
+const SECCION_DE_ACCION = {
+  agujeroRecuento: 'temporada', avisarAgujero: 'temporada', crearHojaTemporada: 'temporada',
+  partidosAdmin: 'partidos', guardarPartido: 'partidos', borrarPartido: 'partidos', proponerFecha: 'partidos', quitarFecha: 'partidos',
+  listaDispositivos: 'notificaciones', notificacionPrueba: 'notificaciones', simulacroAvisos: 'notificaciones',
+  enviarNotificacionAdmin: 'notificaciones', ultimosAvisos: 'notificaciones',
+  estadoSistema: '',
+};
 
 // Lista de todos los jugadores registrados (nombre canónico = el del login, igual que en ajustes.js)
 const TODOS_LOS_JUGADORES = [
@@ -234,13 +292,14 @@ const TODOS_LOS_JUGADORES = [
 // Las cuentas de verdad: las de Supabase (sl_cuentas), que gestiona el panel de admin. Se guardan 5
 // minutos en la caché del script; si Supabase no responde, las de arriba (TODOS_LOS_JUGADORES,
 // HUELLAS_JUGADORES). Una lista vacía o rara no se usa nunca.
+// fresca: sin la caché (para los permisos, que se acaban de poder cambiar)
 let cuentasDeEstaPasada = undefined;
-function cuentasLiga() {
-  if (cuentasDeEstaPasada !== undefined) return cuentasDeEstaPasada;
+function cuentasLiga(fresca = false) {
+  if (!fresca && cuentasDeEstaPasada !== undefined) return cuentasDeEstaPasada;
   const valida = l => Array.isArray(l) && l.length > 0 && l.every(c => c && typeof c.nombre === 'string' && /^[0-9a-f]{64}$/.test(c.huella));
   const cache = typeof CacheService !== 'undefined' ? CacheService.getScriptCache() : null;
   try {
-    const guardada = cache && cache.get('sl_cuentas');
+    const guardada = !fresca && cache && cache.get('sl_cuentas');
     if (guardada && valida(JSON.parse(guardada))) return (cuentasDeEstaPasada = JSON.parse(guardada));
   } catch (err) { /* sin caché */ }
   try {
@@ -265,8 +324,8 @@ const fechaHoraMadrid = d => Utilities.formatDate(d, ZONA, 'yyyy-MM-dd HH:mm:ss'
 // La hoja de la temporada en curso; si no se puede saber, la más nueva que tenga hoja
 function libroActual() {
   const curso = temporadaEnCurso();
-  const id = curso && HOJAS[curso] ? curso : Object.keys(HOJAS).filter(k => HOJAS[k]).pop();
-  return id ? SpreadsheetApp.openById(HOJAS[id]) : null;
+  const id = curso && hojaDe(curso) ? curso : ordenTemporadas().filter(k => hojaDe(k)).pop();
+  return id ? SpreadsheetApp.openById(hojaDe(id)) : null;
 }
 
 function hojaDispositivos(libro) {
@@ -309,8 +368,15 @@ function huellaDe(body) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8);
   return bytes.map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
 }
-// { nombre del admin } si el código es de un admin; null si no
-const adminDe = body => HUELLAS_ADMIN[huellaDe(body)] || null;
+// El nombre de la cuenta del código si tiene el permiso de esa sección ('': alguno); null si no.
+// Los permisos, los de Supabase en este momento (sl_cuentas). Sin Supabase, nadie
+function permisoDe(body, seccion) {
+  const huella = huellaDe(body);
+  if (!huella) return null;
+  const cuenta = (cuentasLiga(true) || []).find(c => c.huella === huella);
+  const permisos = cuenta && Array.isArray(cuenta.permisos) ? cuenta.permisos : [];
+  return (seccion ? permisos.includes(seccion) : permisos.length > 0) ? cuenta.nombre : null;
+}
 
 // Cada usuario: instalada en algún móvil, las notificaciones de su mejor móvil y la última vez
 function listaDispositivos() {
@@ -424,11 +490,93 @@ function notificacionPrueba(admin) {
   return r.id ? { ok: true, mensaje: 'Enviada' } : { ok: false, error: 'OneSignal no conoce ningún móvil tuyo suscrito' };
 }
 
+/* ── Estado del sistema y temporadas nuevas (portal de admin) ────────────── */
+const ULTIMA_PASADA = 'avisos:ultimaPasada';
+
+// Lo que el portal no puede ver desde fuera: el activador, la última pasada de los avisos, los
+// móviles con notificaciones y de dónde salen las temporadas
+function estadoSistema() {
+  const props = PropertiesService.getScriptProperties();
+  const curso = temporadaEnCurso();
+  let activador = null;
+  try { activador = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'comprobarAvisos'); } catch (err) { /* sin permiso */ }
+  const ultima = Number(props.getProperty(ULTIMA_PASADA)) || 0;
+  let activos = null, conDatos = null;
+  try {
+    const usuarios = listaDispositivos().usuarios;
+    activos = usuarios.filter(u => u.notificaciones === 'activadas').length;
+    conDatos = usuarios.filter(u => u.notificaciones !== 'sin datos').length;
+  } catch (err) { /* sin hoja */ }
+  const temporadas = temporadasConHoja();
+  const leidas = Number(props.getProperty(COPIA_TEMPORADAS + ':leidas')) || 0;
+  return {
+    ok: true,
+    activador,
+    ultimaPasada: ultima ? fechaHoraMadrid(new Date(ultima)) : '',
+    minutosDesdePasada: ultima ? Math.round((Date.now() - ultima) / MIN) : null,
+    dispositivos: { activos, conDatos, cuentas: todosLosJugadores().length },
+    temporada: curso, hojaTemporada: !!(curso && hojaDe(curso)),
+    temporadas: temporadas.map(t => t.id),
+    ajustesLeidos: leidas ? fechaHoraMadrid(new Date(leidas)) : '',
+  };
+}
+
+// Una hoja para una temporada nueva: copia la de la temporada en curso con las mismas pestañas y
+// columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la web).
+// Devuelve la línea que hay que añadir en ajustes.js. Necesita el permiso de Google Drive (autorizar)
+function crearHojaTemporada(body) {
+  const id = String(body.id || '').trim();
+  const nombre = String(body.nombre || '').replace(/['\\\r\n]/g, '').trim().slice(0, 40);
+  if (!/^\d{2}-\d{2}$/.test(id)) return { ok: false, error: 'La temporada tiene que ser como 27-28' };
+  if (!nombre) return { ok: false, error: 'Falta el nombre de la temporada' };
+  if (hojaDe(id)) return { ok: false, error: `La ${id} ya tiene hoja en ajustes.js` };
+  const curso = temporadaEnCurso();
+  const base = curso && hojaDe(curso) ? curso : ordenTemporadas().filter(k => hojaDe(k)).pop();
+  if (!base) return { ok: false, error: 'No hay ninguna hoja de la que copiar' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const original = SpreadsheetApp.openById(hojaDe(base));
+    const copia = original.copy(`Shits League ${id.replace('-', '/')}`);
+    copia.getSheets().forEach(sh => {
+      const ultima = sh.getLastRow();
+      if (ultima > 1) sh.deleteRows(2, ultima - 1);
+    });
+    const archivo = DriveApp.getFileById(copia.getId());
+    archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    // Junto a la de la temporada en curso, si se puede
+    try {
+      const carpetas = DriveApp.getFileById(original.getId()).getParents();
+      if (carpetas.hasNext()) archivo.moveTo(carpetas.next());
+    } catch (err) { /* se queda en Mi unidad */ }
+    const hoja = copia.getId();
+    return {
+      ok: true, id: hoja, url: copia.getUrl(), base,
+      pestanas: copia.getSheets().map(sh => sh.getName()),
+      linea: `{ id: '${id}', nombre: '${nombre}', jornadas: null, hoja: '${hoja}', puntuacion: null },`,
+    };
+  } catch (err) {
+    if (/autoriz|authoriz|permission|permiso/i.test(err.message)) return { ok: false, error: 'Falta dar permiso de Google Drive al Apps Script: abre el editor y ejecuta «autorizar» una vez.' };
+    return { ok: false, error: 'No se ha podido crear la hoja: ' + err.message };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Ejecútala UNA vez a mano desde el editor cuando el script pida permisos nuevos (Google Drive para
+// crear hojas). No cambia nada: solo hace que Google pregunte
+function autorizar() {
+  DriveApp.getRootFolder();
+  SpreadsheetApp.getActiveSpreadsheet();
+  ScriptApp.getProjectTriggers();
+  console.log('Permisos dados. Temporadas leídas de ajustes.js: ' + temporadasConHoja().map(t => t.id).join(', '));
+}
+
 /* ── Partidos desde el portal de admin ───────────────────────────────────── */
 // La sección «Partidos» de admin.html escribe aquí en la hoja de la temporada en curso, con el
 // mismo formato que lee la app (js/sheets.js): fechas y horas como texto (AAAA-MM-DD, HH:MM),
 // nombres separados por comas sin espacios, goles y asistencias «Nombre:n» y amistoso TRUE o
-// FALSE, también como texto. Sin puntos: la puntuación la calcula la app. Solo el admin (adminDe).
+// FALSE, también como texto. Sin puntos: la puntuación la calcula la app. Con el permiso de Partidos.
 // Los avisos (nueva fecha, resultado, MVP, resumen) no se envían aquí: salen solos en la
 // siguiente pasada de comprobarAvisos, como si se hubiera escrito a mano en la hoja.
 const COLUMNAS_JORNADA = ['numero', 'fecha', 'local', 'goles_local', 'visitante', 'goles_visitante', 'jugadores_local', 'capitan_local',
@@ -440,10 +588,10 @@ const ULTIMA_VOTACION = 'portal:ultimaVotacion:';   // + temporada: el último i
 // Una pestaña de la temporada en curso, con sus filas (los valores como se ven) y su número de fila
 function hojaDelPortal(body, nombre, columnas) {
   const id = body.temporada;
-  if (!id || !HOJAS[id]) return { error: 'Esa temporada aún no tiene hoja' };
+  if (!id || !hojaDe(id)) return { error: 'Esa temporada aún no tiene hoja' };
   const curso = temporadaEnCurso();
   if (curso && curso !== id) return { error: 'Solo se puede cambiar la temporada en curso. Recarga el portal.' };
-  const libro = SpreadsheetApp.openById(HOJAS[id]);
+  const libro = SpreadsheetApp.openById(hojaDe(id));
   const sh = libro.getSheetByName(nombre);
   if (!sh) return { error: `La hoja no tiene la pestaña ${nombre}` };
   const valores = sh.getDataRange().getDisplayValues();
@@ -858,8 +1006,8 @@ function leerCalendario(ahora) {
 
 function leerDatosAvisos(ahora) {
   const temporada = temporadaEnCurso();
-  if (!temporada || !HOJAS[temporada]) return null;   // si no se sabe, no se avisa de nada dudoso
-  const libro = SpreadsheetApp.openById(HOJAS[temporada]);
+  if (!temporada || !hojaDe(temporada)) return null;   // si no se sabe, no se avisa de nada dudoso
+  const libro = SpreadsheetApp.openById(hojaDe(temporada));
   const filas = n => { const sh = libro.getSheetByName(n); return sh ? filasDe(sh) : []; };
   return {
     temporada,
@@ -1047,6 +1195,7 @@ function ejecutarAvisos(ms, simulacro = false) {
     };
   }
 
+  props.setProperty(ULTIMA_PASADA, String(Date.now()));   // para «Estado del sistema»
   const apuntados = apuntarLoQueYaHabia(avisos, props, enviados, datos, ms);
   avisos.filter(a => enviados[a.clave]).forEach(a => apuntarEstado(a, props, enviados));
   const pendientes = avisos.filter(a => !enviados[a.clave] && (a.urgente || !noche)).slice(0, AVISOS_POR_PASADA);
