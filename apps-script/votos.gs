@@ -837,16 +837,17 @@ const AJUSTES_ETAPA = {
   ver_asistentes: ['no', 'Pestaña Asistentes: si o no'],
   ver_mvp: ['no', 'Pestaña MVP: si o no'],
 };
-// La carta de cada uno (assets/jugadores/llamas/) y su posición, por su nombre o su alias en la hoja. «vicu» no es
-// Víctor: solo vale para quien se llame Vicu
+// La carta de cada uno (assets/jugadores/llamas/) y su posición, por su nombre o su alias en la hoja.
+// El tercero: su otro nombre, que pasa a ser su alias (en En llamas se llama como su carta). Vicu es la
+// cuenta Víctor, que entra igual que siempre
 const CARTAS_LLAMAS = {
   alberto: ['Alberto', 'MCO'], carlos: ['Carlos', 'ED'], david: ['David', 'MCO'], delamano: ['De la Mano', 'DFC'], enzo: ['Enzo', 'MCD'],
   fernando: ['Fernando', 'POR'], gonzalo: ['Gonzalo', 'MCO'], javi: ['Javi', 'ED'], junquera: ['Junquera', 'DC'], luis: ['Luis', 'MCD'],
-  marcos: ['Marcos', 'MC'], mateo: ['Mateo', 'DC'], nacho: ['Nacho', 'DFC'], nico: ['Nico', 'EI'], pablin: ['Pablín', 'MC'],
-  pelayo: ['Pelayo', 'MD'], puebla: ['Puebla', 'EI'], vicu: ['Vicu', 'POR'],
+  marcos: ['Marcos', 'MC', 'Markis'], mateo: ['Mateo', 'DC'], nacho: ['Nacho', 'DFC'], nico: ['Nico', 'EI'], pablin: ['Pablín', 'MC'],
+  pelayo: ['Pelayo', 'MD'], puebla: ['Puebla', 'EI'], vicu: ['Vicu', 'POR', 'Víctor'],
 };
 
-// jugadores: los de la hoja copiada. Los mismos, con sus nombres y alias tal cual, su carta, la
+// jugadores: los de la hoja copiada. Los mismos, con sus nombres y alias (salvo los de otro nombre), su carta, la
 // media a 0 y la posición de su carta; y los que falten de los que tienen carta
 function prepararHojaLlamas(libro, jugadores) {
   const sh = libro.getSheetByName('Jugadores');
@@ -854,13 +855,21 @@ function prepararHojaLlamas(libro, jugadores) {
   const ruta = archivo => (archivo ? `assets/jugadores/llamas/${archivo}.webp` : '');
   const suya = p => {
     const suyos = [p.nombre, ...listaNombres(p.alias)].map(claveNombre);
-    return Object.keys(CARTAS_LLAMAS).find(a => suyos.includes(claveNombre(CARTAS_LLAMAS[a][0]))) || '';
+    return Object.keys(CARTAS_LLAMAS).find(a => [CARTAS_LLAMAS[a][0], CARTAS_LLAMAS[a][2]].some(n => n && suyos.includes(claveNombre(n)))) || '';
+  };
+  // Los que tienen otro nombre, con el de su carta; el que tenían en la hoja, de alias
+  const conSuNombre = (p, a) => {
+    const [nombre, , otro] = CARTAS_LLAMAS[a] || [];
+    if (!otro) return p;
+    const alias = new Map([otro, p.nombre, ...listaNombres(p.alias)].map(n => [claveNombre(n), n]));
+    alias.delete(claveNombre(nombre));
+    return { ...p, nombre, alias: [...alias.values()].join(', ') };
   };
   const deCarta = a => ({ rating: 0, pos: a ? CARTAS_LLAMAS[a][1] : '', carta_url: ruta(a) });
-  const filas = jugadores.filter(p => p.nombre).map(p => ({ ...p, ...deCarta(suya(p)) }));
+  const filas = jugadores.filter(p => p.nombre).map(p => ({ ...conSuNombre(p, suya(p)), ...deCarta(suya(p)) }));
   const puestas = new Set(filas.map(p => p.carta_url));
   Object.keys(CARTAS_LLAMAS).filter(a => !puestas.has(ruta(a)))
-    .forEach(a => filas.push({ nombre: CARTAS_LLAMAS[a][0], ...deCarta(a) }));
+    .forEach(a => filas.push({ ...conSuNombre({ nombre: CARTAS_LLAMAS[a][0], alias: '' }, a), ...deCarta(a) }));
   filas.forEach(p => sh.appendRow(head.map(h => p[h] ?? '')));
   libro.insertSheet('Convocatorias').appendRow(COLUMNAS_CONVOCATORIA);
   const ajustes = libro.insertSheet('Ajustes');

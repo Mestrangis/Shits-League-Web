@@ -189,8 +189,9 @@ test('crear la hoja de En llamas: los mismos jugadores con su carta, los que fal
   const js = filas.map(f => Object.fromEntries(cab.map((c, i) => [c, f[i]])));
   assert.equal(js.length, 18);
   assert.deepEqual(js[1], { nombre: 'De la Mano 🏆', rating: '0', pos: 'DFC', bandera: '', carta_url: 'assets/jugadores/llamas/delamano.webp', alias: 'Jorge' });
-  assert.equal(js[2].nombre + js[2].carta_url, 'Markisassets/jugadores/llamas/marcos.webp', 'por su alias, sin cambiarle el nombre');
-  assert.ok(js.some(p => p.nombre === 'Vicu' && p.alias === ''), 'Vicu, sin emparejar con nadie');
+  assert.deepEqual([js[2].nombre, js[2].alias, js[2].carta_url], ['Marcos', 'Markis, Marquis', 'assets/jugadores/llamas/marcos.webp']);
+  assert.deepEqual(js.filter(p => /^v[ií]c/i.test(p.nombre)).map(p => [p.nombre, p.alias, p.pos]), [['Vicu', 'Víctor', 'POR']], 'uno solo');
+  assert.equal(etapa(g, 'etapaAdmin', 'codigo-marcos').jugadores.find(p => p.nombre === 'Vicu').cuenta, 'Víctor', 'es la cuenta Víctor');
   assert.equal(new Set(js.map(p => p.carta_url)).size, 18, 'una carta cada uno');
   for (const n of ['Jornadas', 'Votaciones', 'MVPs', 'Dispositivos']) assert.equal(hojas[n].length, 1, n);
   assert.equal(JSON.stringify(g.hojas), antes, 'la de la 24/26, intacta');
@@ -201,7 +202,7 @@ test('convocatoria: empieza con los síes de la 24/26 y se guarda en la hoja de 
   let p = etapa(g, 'etapaAdmin', 'codigo-ana').partidos[0];
   assert.equal(p.fecha, diaDe(manana));
   assert.equal(p.guardada, null);
-  assert.deepEqual(p.si, ['Markis', 'Junquera'], 'con los nombres de la hoja');
+  assert.deepEqual(p.si, ['Marcos', 'Junquera'], 'con los nombres de la hoja');
   assert.equal(etapa(g, 'guardarConvocatoria', 'codigo-nadie', { fecha: p.fecha, jugadores: [] }).error, NO);
   assert.equal(etapa(g, 'guardarConvocatoria', 'codigo-ana', { fecha: p.fecha, jugadores: ['Markis', 'De la Mano 🏆', 'Markis'] }).ok, true, 'antes de activarla también');
   g.estado.enCurso = '00-01';

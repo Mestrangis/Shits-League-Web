@@ -2593,4 +2593,4 @@ Con `rendimiento-liga.mjs` (412×915, CPU ×4, «4G lenta», 3 pasadas), la vers
 - **La entrada** se apunta como vista al acabar (`SL_LLAMAS_ENTRADA`), y no sale si la app se abre desde un enlace a algo concreto: queda para la próxima vez. La alarma de instalar espera a que termine.
 - **El golpe del sonido va a mano (0,80 s):** `buscarGolpe` se queda con un bajón de la onda en 1,00.
 - **Vídeos y cartas, en su parte de `version.json` (`llamas`):** se guardan al pedirlos (caché `sl-llamas`), con respuesta a trozos para los vídeos. Solo se cargan el del estado actual y el siguiente.
-- **Vicu no es Víctor:** la cuenta «Víctor» no está emparejada con esa carta hasta que Marcos lo diga.
+- **En En llamas, la cuenta «Víctor» se llama Vicu y Marcos sale como «Marcos»:** en la pestaña Jugadores van con ese nombre y el otro («Víctor», «Markis») de alias. Las cuentas no cambian, y la 24/26 tampoco.
