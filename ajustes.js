@@ -22,7 +22,7 @@ var AJUSTES = {
   mostrar: {
     videoDestacado: true,   // Inicio: la tarjeta del vídeo destacado, debajo del Wrapped (el vídeo, en VÍDEOS)
     videoAgujero:   true,   // Agujero «???»: la píldora para ver el vídeo (el vídeo, en VÍDEOS)
-    wrapped:        true,   // Inicio y la 24/26 archivada: la tarjeta «Wrapped 24/26» de cada jugador
+    wrapped:        true,   // Inicio (menos en En llamas): la tarjeta «Wrapped 24/26» de cada jugador
     documentos:     true,   // Inicio, abajo del todo: los botones de los PDF (los PDF, en DOCUMENTOS)
   },
 
@@ -40,14 +40,15 @@ var AJUSTES = {
        jornadas: las previstas, para la barra de Inicio. null: sin decidir.
        hoja:     el ID de su hoja de cálculo. '': temporada vacía.
        rush:     true si Rush existe en esta temporada. Si no, no lo pongas.
+       tema:     'llamas' le da el estilo de En llamas: su Inicio con el medallón, su Resumen, su
+                 Plantilla y sus pestañas (lo que se cambia, en el portal). Si no, no lo pongas.
        puntuacion: cuánto suma cada partido en la clasificación de ESTA temporada.
                  victoria, empate y derrota, y lo del capitán. Lo que no pongas: 0 (y el
                  capitán, lo mismo que el resto). null: sin puntuación; la clasificación se
                  ordena por partidos ganados y luego por goles, sin columna de puntos.
        imagenes: solo para las de antes de la web, en vez de hoja y jornadas.
-     Ojo, una temporada nueva también hay que añadirla, con su hoja, a HOJAS en
-     apps-script/votos.gs, o no se podrá votar en ella (el script se publica solo al hacer push).
-     Cuál está en curso NO se decide aquí: es el pistoletazo del portal de admin.
+     El Apps Script lee de aquí las temporadas y sus hojas: no hay que tocarlo.
+     Cuál está en curso NO se decide aquí: es «Etapa en curso», en el portal de admin.
      Ejemplo, para añadir una (arriba del todo):
        { id: '27-28', nombre: 'Temporada 27/28', jornadas: 18, hoja: 'ID-de-la-hoja', rush: true },  */
   temporadas: [
@@ -55,6 +56,8 @@ var AJUSTES = {
       // Por definir. Puede ser una puntuación totalmente distinta (sin capitanes, sin empates…). Cuando se sepa, se programa aquí
       puntuacion: null,
     },
+    // En llamas: la etapa de partidos sueltos entre la 24/26 y la siguiente temporada
+    { id: '00-01', nombre: 'En llamas', jornadas: null, hoja: '', tema: 'llamas', puntuacion: null },
     { id: '24-26', nombre: 'Temporada 24/26', jornadas: 16, hoja: '1EHGrFt2Y3QDCOdSV3fVgWvspzXYcir4SmDxOezdSLRY',
       // Puntuación de la 24/26
       puntuacion: {

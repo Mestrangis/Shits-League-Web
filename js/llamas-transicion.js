@@ -1,0 +1,104 @@
+// La entrada de «Shits League en llamas»: el agujero negro se colapsa y estalla en llamas.
+// montarTransicion(capa, { montarAgujero, video, alRevelar, alAcabar })
+//   capa:          un elemento vacío, a pantalla completa (llamas-transicion.css → .lt)
+//   montarAgujero: el de js/agujero.js, sin cambios
+//   video:         la ruta de bum.mp4
+//   sonido:        la ruta del mp3 de la explosión (opcional)
+//   golpe:         en qué segundo del mp3 está el golpe (opcional: si no se pone, lo busca solo)
+//   alRevelar():   la sección tiene que estar ya pintada debajo: empieza a verse
+//   alAcabar():    se ha terminado; aquí se quita la capa y se apunta como vista
+// Devuelve { empezar(), destruir() }. Empieza sola al tocar la pantalla.
+const COLAPSO = 2100, SILENCIO = 520, REVELAR = 420, FIN = 2900;
+
+export function montarTransicion(capa, op) {
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  capa.className = 'lt';
+  capa.innerHTML = `<div class="lt-hueco"><div class="lt-ag"></div></div><i class="lt-punto"></i>
+    <video class="lt-bum" muted playsinline preload="auto"></video><i class="lt-luz"></i>`;
+  const negro = document.createElement('div');
+  negro.className = 'lt-negro';
+  capa.before(negro);
+  const $ = q => capa.querySelector(q);
+  const hueco = $('.lt-hueco'), punto = $('.lt-punto'), bum = $('.lt-bum'), luz = $('.lt-luz');
+  bum.src = op.video;
+  let ag = op.montarAgujero($('.lt-ag'), { fase: 'agujero' });
+  let en = false, vivo = true, relojes = [];
+  const luego = (ms, f) => relojes.push(setTimeout(() => vivo && f(), ms));
+
+  // ── sonido: un archivo de verdad (op.sonido). Su golpe cae justo en la explosión, tenga el silencio o la
+  // subida que tenga delante: lo que va antes del golpe suena durante el colapso. Sin archivo, en silencio ──
+  let ctx = null, pista = null;
+  if (op.sonido) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      ctx = new AC();
+      fetch(op.sonido).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); })
+        .then(b => new Promise((si, no) => ctx.decodeAudioData(b, si, no)))
+        .then(b => { pista = b; }).catch(e => console.warn('[llamas] sin sonido:', e));
+    }
+  }
+  // En qué segundo empieza el golpe: el tramo más fuerte del archivo y, desde ahí, hacia atrás hasta donde arranca
+  function buscarGolpe(b) {
+    const d = b.getChannelData(0), n = Math.round(b.sampleRate * .02), v = [];
+    for (let i = 0; i + n <= d.length; i += n) { let s = 0; for (let j = i; j < i + n; j++) s += d[j] * d[j]; v.push(Math.sqrt(s / n)); }
+    let k = v.indexOf(Math.max(...v));
+    const suelo = v[k] * .4;
+    while (k > 0 && v[k - 1] > suelo) k--;
+    return k * .02;
+  }
+  function sonar() {   // con el toque: programa el archivo para que el golpe caiga en la explosión
+    if (!ctx) return;
+    ctx.resume();
+    if (!pista) return;
+    const golpe = op.golpe ?? buscarGolpe(pista), falta = (COLAPSO + SILENCIO) / 1000 - golpe;
+    const s = ctx.createBufferSource();
+    s.buffer = pista; s.connect(ctx.destination);
+    s.start(ctx.currentTime + Math.max(0, falta), Math.max(0, -falta));
+    s.onended = () => ctx.close();   // si dura más que la animación, termina de sonar
+    capa.dataset.golpe = golpe.toFixed(2);
+    sonando = true;
+  }
+  let sonando = false;
+
+  function acabar() { if (vivo) op.alAcabar?.(); }
+
+  function empezar() {
+    if (en) return;
+    en = true;
+    if (quieto) {
+      op.alRevelar?.();
+      capa.style.transition = 'opacity .5s'; capa.style.opacity = '0'; negro.classList.add('es-fuera');
+      luego(550, acabar);
+      return;
+    }
+    sonar();
+    // con este toque se desbloquea también el vídeo (iPhone), que espera parado en el principio
+    bum.play().then(() => { if (!capa.classList.contains('es-bum')) { bum.pause(); bum.currentTime = 0; } }).catch(() => {});
+    capa.classList.add('es-colapso');
+    ag.alejar(COLAPSO);
+    punto.animate([
+      { opacity: 0, transform: 'scale(.2)', offset: 0 }, { opacity: 0, transform: 'scale(.3)', offset: .66 },
+      { opacity: 1, transform: 'scale(1)', offset: .8 }, { opacity: 1, transform: 'scale(.35)', offset: .96 }, { opacity: 0, transform: 'scale(.1)' },
+    ], { duration: COLAPSO + SILENCIO, fill: 'forwards' });
+    luego(COLAPSO, () => { ag?.destruir(); ag = null; hueco.remove(); });
+    luego(COLAPSO + SILENCIO, () => {
+      capa.classList.add('es-bum');
+      bum.play().catch(() => {});
+      bum.animate([{ transform: 'scale(1.15)' }, { transform: 'scale(1.75)' }], { duration: FIN, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' });
+      luz.animate([{ opacity: 1 }, { opacity: 1, offset: .22 }, { opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'forwards' });
+      luego(REVELAR, () => { op.alRevelar?.(); negro.classList.add('es-fuera'); });
+      luego(FIN, acabar);
+    });
+  }
+  capa.addEventListener('pointerdown', empezar);
+  const tecla = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); empezar(); } };
+  addEventListener('keydown', tecla);
+
+  return {
+    empezar,
+    destruir() {
+      vivo = false; relojes.forEach(clearTimeout); removeEventListener('keydown', tecla);
+      ag?.destruir(); ag = null; bum.removeAttribute('src'); bum.load(); if (ctx && !sonando) ctx.close(); negro.remove(); capa.remove();
+    },
+  };
+}

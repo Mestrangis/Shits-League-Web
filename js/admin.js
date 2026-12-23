@@ -2,8 +2,9 @@
    SHITS LEAGUE — admin.js (el portal de admin, admin.html)
    Página aparte de la app, pensada para el ordenador (en el móvil, las secciones van en
    pestañas arriba). Cada sección, solo con su permiso (usuarios.permisos en Supabase):
-   · Temporada: la votación de la Temporada 2 (fases, recuento con nombres, modo prueba), el
-     pistoletazo y crear la hoja de una temporada nueva.
+   · Temporada: la votación de la Temporada 2 (fases, recuento con nombres, modo prueba), la
+     etapa en curso (24/26, En llamas o la temporada nueva), lo que se cambia de En llamas (la
+     frase, los días y las pestañas) y crear la hoja de una temporada nueva.
    · Partidos: fechas propuestas y partidos jugados, en la hoja (js/admin-partidos.js).
    · Usuarios: las cuentas y sus permisos (js/cuentas.js).
    · Notificaciones: enviar una, los próximos avisos automáticos, los últimos enviados, quién
@@ -122,7 +123,7 @@ const FASES = {
     pregunta: '¿Cerrar la votación?', detalle: 'Nadie más podrá votar y todos verán el resultado.' },
 };
 let faseActual = null;   // la del servidor
-const nombreTemporada = t => `temporada ${t.id.replace('-', '/')}`;
+const nombreTemporada = t => (t.tema ? `etapa ${t.etiqueta}` : `temporada ${t.id.replace('-', '/')}`);
 
 async function leerFase() {
   try {
@@ -149,18 +150,27 @@ function htmlVotacion() {
     </div>`;
 }
 
-function htmlPistoletazo() {
-  const proxima = temporadaProxima(), anterior = temporadaAnteriorAlCurso();
-  if (!proxima && !(anterior && !anterior.imagenes)) return nota('No hay ninguna temporada que empezar.');
-  return `${proxima ? `<div class="pa-opcion">
-      <button class="pa-boton pa-boton--principal" type="button" data-pa-temporada="empezar">Empezar la ${nombreTemporada(proxima)}</button>
-      ${nota(`La ${nombreTemporada(proxima)} pasa a ser la de todos y Rush se abre a todo el mundo. El agujero desaparece. Se puede deshacer.`)}
-    </div>` : ''}
-    ${anterior && !anterior.imagenes ? `<div class="pa-opcion">
-      <button class="pa-boton" type="button" data-pa-temporada="deshacer">Deshacer: volver a la ${nombreTemporada(anterior)}</button>
-      ${nota(`Vuelve a ser la de todos la ${nombreTemporada(anterior)}, y Rush, solo para los beta.`)}
-    </div>` : ''}
-    ${salida('pistoletazo')}`;
+// Las que pueden ser la de todos, de la más vieja a la más nueva
+const etapas = () => TEMPORADAS.filter(t => !t.imagenes).reverse();
+const nombreEtapa = t => (t.id === TEMPORADA_AGUJERO && !/\d/.test(t.etiqueta) ? 'Temporada nueva' : t.corta);
+
+function htmlEtapa() {
+  return `${nota('La que ve todo el mundo al abrir la app. Se puede cambiar y volver atrás cuando quieras.')}
+    <div class="pa-acciones">${etapas().map(t => {
+      const actual = t.id === temporadaEnCursoId;
+      return `<button class="pa-boton${actual ? ' pa-boton--principal' : ''}" type="button" data-pa-etapa="${t.id}" aria-pressed="${actual}"${actual || !t.hoja ? ' disabled' : ''}>${escaparApp(nombreEtapa(t))}${actual ? ' (ahora)' : t.hoja ? '' : ' (sin hoja)'}</button>`;
+    }).join('')}</div>
+    ${salida('etapa')}`;
+}
+// Qué pasa al elegirla, para la confirmación
+function efectoEtapa(t) {
+  const i = x => TEMPORADAS.indexOf(x), curso = temporadaPorId(temporadaEnCursoId);
+  return [
+    `La ${nombreTemporada(t)} pasa a ser la de todos.`,
+    i(t) < i(curso) ? `La ${nombreTemporada(curso)} queda de archivo: se ve entera, pero no se vota nada.` : '',
+    t.rush ? 'Rush se abre a todo el mundo.' : 'Rush no se abre: solo para los beta.',
+    t.id === TEMPORADA_AGUJERO ? 'El agujero desaparece.' : temporadaAgujero() && t.tema ? 'El agujero ya no sale solo: se entra desde «???» en el selector.' : '',
+  ].filter(Boolean).join(' ');
 }
 
 let recuentoTimer = 0;
@@ -203,20 +213,58 @@ async function cambiarFase(fase) {
   }
 }
 
-async function pistoletazo(accion) {
-  const empezar = accion === 'empezar';
-  const t = empezar ? temporadaProxima() : temporadaAnteriorAlCurso();
-  const s = salidaDe('pistoletazo');
+async function cambiarEtapa(id) {
+  const t = temporadaPorId(id);
+  const s = salidaDe('etapa');
   s.textContent = 'Un momento…';
   try {
     await conSesion(async token => {
       const liga = await ligaPrincipal(token);
-      await rpcPortal('slr_admin_empezar_temporada', { token, liga_id: liga.id, temporada: t.id, rush_publico: empezar });
+      // Rush se abre a todos solo si la temporada lo tiene (rush: true en ajustes.js)
+      await rpcPortal('slr_admin_empezar_temporada', { token, liga_id: liga.id, temporada: t.id, rush_publico: t.rush === true });
     });
     guardarTemporadaEnCurso(t.id);
     STATE.season = t.id;
     ir('temporada');
-    salidaDe('pistoletazo').textContent = empezar ? `La ${nombreTemporada(t)} ha empezado.` : `De vuelta en la ${nombreTemporada(t)}.`;
+    salidaDe('etapa').textContent = `Hecho: ahora es la ${nombreTemporada(t)}.`;
+  } catch (e) {
+    s.textContent = e.message;
+  }
+}
+
+/* ── En llamas: lo que se cambia sin tocar el código ─────────────────────── */
+// La etapa con tema que está en curso o por empezar (de archivo ya no se cambia nada)
+const etapaConTema = () => TEMPORADAS.find(t => t.tema && t.hoja && modoTemporada(t) !== 'archivo') ?? null;
+const scriptEtapa = datos => script({ temporada: etapaConTema()?.id, ...datos });
+const VER_ETAPA = [['ver_clasificacion', 'Clasificación'], ['ver_goleadores', 'Goleadores'], ['ver_asistentes', 'Asistentes'], ['ver_mvp', 'MVP']];
+
+async function pintarAjustesEtapa() {
+  const caja = document.querySelector('[data-pa-ajustes-etapa]');
+  if (!caja) return;
+  try {
+    const { ajustes: a } = await scriptEtapa({ action: 'etapaAdmin' });
+    caja.innerHTML = `<form class="pa-form" data-pa-form-etapa>
+        <label>Tu frase <span class="pa-opcional">(pequeña, debajo del estado; vacía, no sale)</span><input type="text" name="frase" maxlength="120" value="${escaparApp(a.frase)}" autocomplete="off"></label>
+        <label>Arde con el partido más cercano a estos días o menos <input type="number" name="dias_arde" min="1" max="365" value="${escaparApp(a.dias_arde)}" required></label>
+        <label>Se apaga hasta estos días <span class="pa-opcional">(con más, quedan brasas)</span><input type="number" name="dias_apaga" min="1" max="365" value="${escaparApp(a.dias_apaga)}" required></label>
+        <fieldset class="pa-radios"><legend>Pestañas encendidas <span class="pa-opcional">(Inicio, Resumen y Plantilla, siempre)</span></legend>
+          ${VER_ETAPA.map(([k, titulo]) => `<label><input type="checkbox" name="${k}"${/^s[ií]$/i.test(a[k]) ? ' checked' : ''}> ${titulo}</label>`).join('')}
+        </fieldset>
+        <button class="pa-boton pa-boton--principal" type="submit">Guardar</button>
+      </form>`;
+  } catch (e) {
+    caja.textContent = e.message;
+  }
+}
+
+async function guardarAjustesDeEtapa(form) {
+  const s = salidaDe('ajustes-etapa');
+  const campo = n => form.elements.namedItem(n);
+  s.textContent = 'Guardando…';
+  try {
+    const r = await scriptEtapa({ action: 'guardarAjustesEtapa', ajustes: { frase: campo('frase').value, dias_arde: campo('dias_arde').value, dias_apaga: campo('dias_apaga').value,
+      ...Object.fromEntries(VER_ETAPA.map(([k]) => [k, campo(k).checked ? 'si' : 'no'])) } });
+    s.textContent = r.mensaje;
   } catch (e) {
     s.textContent = e.message;
   }
@@ -231,8 +279,10 @@ function temporadaSiguiente() {
 }
 
 function htmlCrearHoja() {
-  const t = temporadaSiguiente();
-  return `${nota('Copia la hoja de la temporada en curso con las mismas pestañas y columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la app). Luego solo hay que añadir una línea en ajustes.js.')}
+  // Si hay una etapa en ajustes.js esperando su hoja, esa; si no, la siguiente temporada
+  const sinHoja = etapas().find(t => t.tema && !t.hoja);
+  const t = sinHoja ? { id: sinHoja.id, nombre: sinHoja.etiqueta } : temporadaSiguiente();
+  return `${nota('Copia la hoja de la temporada en curso con las mismas pestañas y columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la app). Luego solo hay que añadir una línea en ajustes.js. La de En llamas sale ya con sus jugadores y sus cartas.')}
     <form class="pa-form pa-form--fila" data-pa-crear-hoja>
       <label>Temporada <input type="text" name="id" value="${t.id}" pattern="\\d{2}-\\d{2}" required autocomplete="off"></label>
       <label>Nombre <input type="text" name="nombre" value="${t.nombre}" maxlength="40" required autocomplete="off"></label>
@@ -252,7 +302,7 @@ async function crearHoja(form) {
     s.innerHTML = `<div class="pa-confirmar pa-confirmar--ok">
         <p><b>Hoja creada</b> (copia de la ${escaparApp(r.base.replace('-', '/'))}, con ${r.pestanas.map(escaparApp).join(', ')}): <a href="${escaparApp(r.url)}" target="_blank" rel="noopener">abrirla</a></p>
         <p>ID: <code>${escaparApp(r.id)}</code></p>
-        <p>Añade esta línea en <code>ajustes.js</code>, dentro de <code>temporadas: [</code>, la primera de la lista:</p>
+        <p>Añade esta línea en <code>ajustes.js</code>, dentro de <code>temporadas: [</code>, ${temporadaPorId(campo('id')) ? 'en el sitio de la que ya hay con ese id' : 'la primera de la lista'}:</p>
         <pre class="pa-codigo" data-pa-linea>${escaparApp(r.linea)}</pre>
         <div class="pa-acciones"><button class="pa-boton" type="button" data-pa-copiar-linea>Copiar la línea</button></div>
       </div>`;
@@ -323,7 +373,7 @@ async function semaforos() {
   if (!sb) poner('Supabase', 'rojo', `No responde: ${supabase.reason?.message || 'error'}.`, 'Mira el panel de Supabase (¿proyecto pausado?) o status.supabase.com.');
   else poner('Supabase', sb.ms < 1500 ? 'verde' : 'ambar', `Responde en ${sb.ms} ms.`, sb.ms < 1500 ? '' : 'Va lento; si sigue así, mira status.supabase.com.');
   const id = sb?.temporada;
-  if (!id) poner('Temporada en curso', 'rojo', 'No se sabe cuál es.', 'Comprueba Supabase; la temporada en curso se cambia con el pistoletazo (Temporada).');
+  if (!id) poner('Temporada en curso', 'rojo', 'No se sabe cuál es.', 'Comprueba Supabase; la temporada en curso se cambia en Temporada → «Etapa en curso».');
   else {
     const t = TEMPORADAS.find(x => x.id === id);
     const enWeb = !!t?.hoja, enScript = r ? r.hojaTemporada : null;
@@ -474,10 +524,12 @@ const PINTAR = {
   temporada: {
     html: () => tarjeta('Votación de la Temporada 2', htmlVotacion())
       + tarjeta('Recuento en vivo', `${nota('Con nombres: solo lo ves tú. Se actualiza solo cada 15 segundos.')}<div data-pa-recuento>Mirando…</div>`)
-      + tarjeta('Pistoletazo', htmlPistoletazo())
+      + tarjeta('Etapa en curso', htmlEtapa())
+      + (etapaConTema() ? tarjeta(escaparApp(etapaConTema().etiqueta), `<div data-pa-ajustes-etapa>Mirando…</div>${salida('ajustes-etapa')}`) : '')
       + tarjeta('Crear hoja para una temporada nueva', htmlCrearHoja()),
     despues: () => {
       pintarRecuento();
+      pintarAjustesEtapa();
       clearInterval(recuentoTimer);
       recuentoTimer = setInterval(() => { if (seccionActual === 'temporada' && !document.hidden) pintarRecuento(); }, 15000);
       leerFase().then(() => {
@@ -572,18 +624,16 @@ function initPortal() {
     }
     const faseSi = e.target.closest('[data-pa-fase-si]');
     if (faseSi) { faseSi.disabled = true; cambiarFase(faseSi.dataset.paFaseSi); return; }
-    const temporada = e.target.closest('[data-pa-temporada]');
-    if (temporada) {
-      const empezar = temporada.dataset.paTemporada === 'empezar';
-      const t = empezar ? temporadaProxima() : temporadaAnteriorAlCurso();
-      salidaDe('pistoletazo').innerHTML = `<div class="pa-confirmar"><p><b>${empezar ? `¿Empezar la ${nombreTemporada(t)}?` : `¿Volver a la ${nombreTemporada(t)}?`}</b>
-        ${empezar ? 'Pasa a ser la de todos y Rush se abre a todo el mundo. La anterior queda de archivo.' : 'Vuelve a ser la de todos y Rush, solo para los beta.'}</p>
-        <div class="pa-acciones"><button class="pa-boton pa-boton--principal" type="button" data-pa-temporada-si="${temporada.dataset.paTemporada}">${empezar ? 'Empezar la temporada' : 'Deshacer'}</button>
-        <button class="pa-boton" type="button" data-pa-cancelar="pistoletazo">Cancelar</button></div></div>`;
+    const etapa = e.target.closest('[data-pa-etapa]');
+    if (etapa) {
+      const t = temporadaPorId(etapa.dataset.paEtapa);
+      salidaDe('etapa').innerHTML = `<div class="pa-confirmar"><p><b>¿Cambiar a la ${escaparApp(nombreTemporada(t))}?</b> ${escaparApp(efectoEtapa(t))}</p>
+        <div class="pa-acciones"><button class="pa-boton pa-boton--principal" type="button" data-pa-etapa-si="${t.id}">Cambiar para todos</button>
+        <button class="pa-boton" type="button" data-pa-cancelar="etapa">Cancelar</button></div></div>`;
       return;
     }
-    const temporadaSi = e.target.closest('[data-pa-temporada-si]');
-    if (temporadaSi) { temporadaSi.disabled = true; pistoletazo(temporadaSi.dataset.paTemporadaSi); return; }
+    const etapaSi = e.target.closest('[data-pa-etapa-si]');
+    if (etapaSi) { etapaSi.disabled = true; cambiarEtapa(etapaSi.dataset.paEtapaSi); return; }
     const cancelar = e.target.closest('[data-pa-cancelar]');
     if (cancelar) { salidaDe(cancelar.dataset.paCancelar).innerHTML = ''; return; }
     if (e.target.closest('[data-pa-enviar-si]')) { e.target.disabled = true; enviarNotificacion(document.querySelector('[data-pa-enviar]'), true); return; }
@@ -604,7 +654,8 @@ function initPortal() {
   });
   document.addEventListener('submit', e => {
     if (e.target.matches('[data-pa-enviar]')) { e.preventDefault(); enviarNotificacion(e.target); return; }
-    if (e.target.matches('[data-pa-crear-hoja]')) { e.preventDefault(); crearHoja(e.target); }
+    if (e.target.matches('[data-pa-crear-hoja]')) { e.preventDefault(); crearHoja(e.target); return; }
+    if (e.target.matches('[data-pa-form-etapa]')) { e.preventDefault(); guardarAjustesDeEtapa(e.target); }
   });
   initCuentas();
   initPartidos();

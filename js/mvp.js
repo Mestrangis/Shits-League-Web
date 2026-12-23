@@ -353,6 +353,7 @@ function repintarMVP() {
 }
 
 function abrirMVP(fecha) {
+  if (!tabsVisibles().includes('mvp')) return;
   mvpElegida = fecha;
   if (STATE.activeTab === 'mvp') repintarMVP();
   else switchTab('mvp');
@@ -458,6 +459,7 @@ function pilaPendientes(sesion) {
 }
 
 function mvpPendientes(sesion) {
+  if (temaVisto() && !ajustesEtapa().ver_mvp) return '';   // con la pestaña apagada, no hay dónde votar
   const yo = fichaMVP(sesion);
   if (!yo) return '';
   // Leyendo la hoja: la rueda solo a quien puede tener el voto pendiente

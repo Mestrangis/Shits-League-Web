@@ -1,0 +1,137 @@
+/* ═══════════════════════════════════════════════
+   SHITS LEAGUE — llamas.css
+   La etapa «En llamas» (js/llamas.js): su Inicio, su Resumen, su Plantilla, la ficha de un
+   partido y los colores de la app mientras se ve. El dibujo es el del chat de diseño, tal cual;
+   todo va bajo body.tema-llamas o con el prefijo ll- para no tocar el resto.
+═══════════════════════════════════════════════ */
+
+body.tema-llamas {
+  --verde: #ee3149;   /* lo que usa el acento de la liga, aquí en rojo */
+  --rojo: #c8102e; --rojo2: #ee3149; --blanco: #f4f1ec; --gris: #9b9691; --linea: #2b2725;
+  color-scheme: dark;
+  background: #000;
+  color: var(--blanco);
+}
+.ll-anton, .ll-h2 { font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; line-height: 1; }
+
+/* ── El fondo: el suelo en llamas y las chispas ── */
+.ll-fondo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none; }
+.ll-fondo video { display: block; width: 100%; height: min(36vh,300px); object-fit: cover; object-position: 50% 100%; transition: opacity .6s; }
+.ll-brasas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+body:not(.llamas-activas) :is(.ll-fondo, .ll-brasas) { visibility: hidden; }
+
+/* ── La cabecera de Inicio ── */
+.hero-section.hero-section--llamas { display: block; max-width: 560px; padding: 0 0 26px; text-align: center; overflow: hidden; font-size: 15px; line-height: 1.55; }
+.ll-med { position: relative; display: block; width: min(100%,430px); margin: -14px auto 0; aspect-ratio: 640/832; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.ll-med:focus-visible, .ll-toca:focus-visible { outline: 2px solid var(--blanco); outline-offset: 3px; }
+.ll-med video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#llAviva { opacity: 0; -webkit-mask-image: linear-gradient(to top,#000 var(--m,0%),#0000 calc(var(--m,0%) + 26%)); mask-image: linear-gradient(to top,#000 var(--m,0%),#0000 calc(var(--m,0%) + 26%)); }
+.ll-titulo { position: relative; width: min(100%,430px); margin: -47% auto 0; pointer-events: none; }
+@media (min-width: 430px) { .ll-titulo { margin-top: -202px; } }
+.ll-titulo video, .ll-titulo svg { display: block; width: 100%; aspect-ratio: 640/384; }
+.ll-titulo video { mix-blend-mode: screen; transition: opacity .6s; }
+.ll-titulo svg { position: absolute; inset: 0; }
+.ll-estado { padding: 0 24px; font-weight: 700; font-size: 16px; min-height: 25px; }
+.ll-situ { padding: 2px 24px 0; color: var(--gris); font-size: 13px; }
+.ll-situ[hidden] { display: none; }
+.hero-section--llamas .instalar-aviso:not([hidden]) { margin: 16px 16px 0; }
+.hero-section--llamas .pendientes { padding: 20px 16px 0; text-align: left; }
+
+/* ── Los paneles ── */
+.tema-llamas :is(#panel-inicio, #panel-resumen, #panel-plantilla) { max-width: 560px; padding: 30px 16px 60px; font-size: 15px; line-height: 1.55; }
+.tema-llamas #panel-inicio { padding-bottom: 20px; }
+.ll-h2 { font-size: 26px; margin: 0 0 14px; }
+.ll-dia { display: block; font-size: min(25.6vw,146px); line-height: 1.02; white-space: nowrap; }
+.ll-dia em { font-style: normal; color: var(--rojo); }
+.ll-datos { margin-top: 12px; font-size: 17px; font-weight: 600; }
+.ll-cuenta { margin-top: 20px; font-size: 30px; font-variant-numeric: tabular-nums; }
+.ll-cuenta small { font: 400 14px Sora, sans-serif; text-transform: none; color: var(--gris); margin: 0 12px 0 4px; }
+.ll-nota { color: var(--gris); font-size: 13px; margin-top: 12px; text-shadow: 0 0 4px #000; }
+.ll-toca { display: block; width: 100%; text-align: left; color: inherit; font: inherit; }
+.ll-toca > span { display: block; }
+.ll-toca .ll-marc { display: grid; }
+.ll-toca .ll-goles { display: flex; }
+.ll-toca .ll-ver { display: flex; align-items: center; gap: 8px; margin-top: 20px; font-weight: 700; }
+.ll-ver svg { width: 8px; color: var(--rojo2); }
+.ll-marc { font-size: min(19vw,104px); line-height: 1.06; display: grid; grid-template-columns: 1fr auto; }
+.ll-marc .ll-p, .ll-fm .ll-p { color: #6d6864; }
+.ll-goles { margin-top: 14px; display: flex; gap: 8px; align-items: flex-start; }
+.ll-goles .icono { width: 18px; height: 18px; margin-top: 3px; }
+.ll-video { position: relative; margin-top: 28px; aspect-ratio: 16/9; background: #000 url(../video/llamas/med-arde.jpg) 50% 62%/cover; }
+.ll-video :is(button, a) { position: absolute; inset: 0; width: 100%; display: grid; place-items: center; color: inherit; }
+.ll-video :is(button, a)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0003,#000c); }
+.ll-video svg { width: 72px; z-index: 1; }
+.ll-video b { position: absolute; z-index: 1; left: 14px; bottom: 14px; font-size: 21px; }
+.ll-video iframe { display: block; width: 100%; height: 100%; border: 0; }
+.ll-otra-vez { display: block; margin: 56px auto 0; padding: 10px 14px; color: var(--gris); font-size: 12px; text-shadow: 0 0 4px #000; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Resumen ── */
+.ll-rr { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; text-align: left; padding: 16px 0; border-bottom: 1px solid var(--linea); color: inherit; font: inherit; }
+.ll-rr small { display: block; color: var(--gris); font-size: 13px; }
+.ll-rr b { font: 400 30px/1 Anton, sans-serif; }
+.ll-rr i { font-style: normal; color: #6d6864; }
+
+/* ── Plantilla ── */
+.ll-cartas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 8px; }
+.tema-llamas .card-wrap__skeleton { filter: none; }
+.tema-llamas .card-wrap--cargando::after {
+  -webkit-mask-image: url(../assets/jugadores/llamas/carta-vacia.png); mask-image: url(../assets/jugadores/llamas/carta-vacia.png);
+}
+.tema-llamas .card-wrap:hover { filter: drop-shadow(rgba(238,49,73,.35) 0 0 16px) drop-shadow(rgba(0,0,0,.5) 0 10px 22px); }
+
+/* ── La ficha de un partido ── */
+.ll-ficha { position: fixed; inset: 0; z-index: 20; border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 88vh; max-height: 88dvh; background: #0b0a0a; color: var(--blanco); border-top: 3px solid var(--rojo); overflow: auto; overscroll-behavior: contain; font-size: 15px; line-height: 1.55; }
+.ll-ficha::backdrop { background: #000c; }
+.ll-ficha[open] { animation: ll-sube .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes ll-sube { from { transform: translateY(60px); opacity: 0; } }
+.ll-ficha > div { padding: 20px 18px calc(30px + env(safe-area-inset-bottom, 0px)); }
+.ll-cab { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.ll-cab .ll-anton { font-size: 34px; }
+.ll-x { width: 44px; height: 44px; margin: -6px -8px 0 0; display: grid; place-items: center; color: inherit; }
+.ll-x svg { width: 18px; }
+.ll-ficha h3 { font: 400 20px/1 Anton, sans-serif; text-transform: uppercase; margin: 24px 0 6px; }
+.ll-quien { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+.ll-quien li { display: flex; align-items: center; gap: 5px; min-height: 38px; border-bottom: 1px solid var(--linea); font-weight: 600; }
+.ll-quien span { flex: 1; min-width: 0; }
+.ll-quien .icono { width: 16px; height: 16px; }
+.ll-quien b { font-size: 13px; margin-right: 3px; }
+.ll-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.ll-dos .ll-quien { grid-template-columns: 1fr; }
+.ll-fm { font-size: 52px; line-height: 1.05; display: grid; grid-template-columns: 1fr auto; margin-top: 12px; }
+
+/* ── El resto de la app, en negro, blanco y rojo ── */
+.tema-llamas #bubbles { display: none; }
+.tema-llamas .topbar { background: #000; border-color: var(--linea); }
+.tema-llamas .topbar__logo-icon { width: 36px; height: 36px; filter: none; }
+.tema-llamas .topbar__season { color: var(--blanco); border-color: #4a1019; }
+.tema-llamas .topbar__season-dot { box-shadow: none; }
+.tema-llamas .season-dropdown { background: #111; border-color: var(--linea); }
+.tema-llamas .season-dropdown__item { color: var(--gris); }
+.tema-llamas .season-dropdown__item:hover { background: #ffffff14; color: var(--blanco); }
+.tema-llamas .season-dropdown__item.active { color: var(--rojo2); }
+.tema-llamas .session-btn { color: var(--blanco); border-color: var(--linea); background: none; }
+.tema-llamas .avatar { background: #242120; border-color: #4a1019; }
+.tema-llamas .tabs { background: #000; border-color: var(--linea); scrollbar-color: var(--linea) transparent; }
+.tema-llamas .tab { color: var(--gris); }
+.tema-llamas .tab.active { color: var(--blanco); }
+.tema-llamas .tabs__indicador { background: var(--rojo); }
+.tema-llamas .pie-app { position: relative; color: var(--gris); padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); text-shadow: 0 0 4px #000; }
+.tema-llamas .pie-app__reparar { border-color: #3a3532; }
+.tema-llamas .instalar-aviso:not(.instalar-aviso--mal) { background: #ee31491a; }
+.tema-llamas .instalar-aviso__toque { color: var(--blanco); }
+.tema-llamas .instalar-aviso__textos span { color: var(--gris); }
+.tema-llamas .modal__backdrop { background: #000c; }
+.tema-llamas .modal__box { background: #0b0a0a; border-color: var(--linea); scrollbar-color: var(--linea) transparent; }
+.tema-llamas .player-modal__stat { background: #151313; border-color: var(--linea); }
+.tema-llamas .player-modal__pos { border-color: #4a1019; }
+.tema-llamas .stat-tile, .tema-llamas .ranking-row { background: #0b0a0a; border-color: var(--linea); }
+.tema-llamas .ranking-row--top { background: linear-gradient(100deg, #c8102e40, #0b0a0a); border-color: #4a1019; }
+.tema-llamas .ranking-row__bar-bg { background: #ffffff14; }
+.tema-llamas .ranking-row__bar { background: linear-gradient(90deg, #c8102e, #ee3149); }
+.tema-llamas .sh__line { background: var(--linea); }
+.tema-llamas :is(.stat-tile__label, .stat-tile__note, .ranking-row__pos, .ranking-row__unit, .rank--n, .sh__sub, .player-modal__stat-lbl, .empty, .pendientes__nota, .dialog-box__text, .perfil-app__linea) { color: var(--gris); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ll-ficha[open] { animation: none; }
+  .ll-fondo video, .ll-titulo video { transition: none; }
+}

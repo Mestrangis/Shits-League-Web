@@ -322,10 +322,8 @@ function renderTarjetaWrapped() {
     </a>
   </section>`;
 }
-// En el archivo no hay Inicio: va encima de la clasificación
-const tarjetaWrappedArchivo = () => (STATE.season === '24-26' && modoTemporada(temporadaPorId(STATE.season)) === 'archivo' ? renderTarjetaWrapped() : '');
 
-// En el documento, porque la tarjeta está en dos pestañas. Solo se navega con un worker que sepa servirlo
+// En el documento, porque Inicio se repinta. Solo se navega con un worker que sepa servirlo
 document.addEventListener('click', async e => {
   const tarjeta = e.target.closest?.('.wr-tarjeta');
   if (!tarjeta) return;
@@ -382,6 +380,7 @@ function renderExtras() {
 }
 
 function renderInicio(proximos) {
+  if (temaVisto()) return renderInicioLlamas();   // js/llamas.js: ni Wrapped ni vídeo destacado
   return [renderTarjetaWrapped(), renderVideoDestacado(), renderProximoPartido(proximos), renderResumenes(), renderNumeros(), renderLideres(), renderTuTemporada(), renderExtras()].join('');
 }
 
@@ -417,6 +416,7 @@ function entrarEnInicio() {
   if (n) irATarjeta(Math.floor(Math.random() * n), false);
   clearInterval(carrusel.timer);
   carrusel.timer = setInterval(pasoDelCarrusel, CARRUSEL_MS);
+  moverLlamas();
 }
 
 // Al salir de Inicio: el carrusel quieto y el vídeo, que no siga sonando
@@ -429,6 +429,8 @@ function salirDeInicio() {
     if (panel.querySelector('[data-vid-reproductor]')) ponerVideo(panel, videoElegido);
   }
   if (destacadoSonando) ponerDestacado(panel, false);
+  pararVideoLl();
+  moverLlamas();
 }
 
 function bindInicio(panel) {
@@ -484,6 +486,7 @@ function bindInicio(panel) {
 // Después de pintar: el reloj del próximo partido y el carrusel donde estaba
 function prepararInicio(panel) {
   startCountdown(STATE.proximosPartidos[0]?.fecha);
+  relojLlamas();
   vigilarImagenes(panel);
   if (!panel.dataset.bound) {
     bindInicio(panel);

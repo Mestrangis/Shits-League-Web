@@ -3,7 +3,8 @@
 //   beta, onEntrar, resultadoHtml})
 //   votacion: sin sesión, «Iniciar sesión» (onLogin); con sesión, «Entrar» (onPasar).
 //   resultadoHtml: el resultado ya pintado (votacion-t2.js → htmlResultados), en el sitio de la votación.
-// Devuelve {entrar(), silenciar(si), destruir()}. silenciar(true) suspende el sonido (el vídeo encima) y false lo reanuda. entrar(): la cámara se mete en el agujero, que crece hasta llenar la
+// Devuelve {entrar(), alejar(ms), silenciar(si), destruir()}. alejar(ms): el agujero se va hacia el fondo hasta
+// ser un punto, con las estrellas y el disco cayendo detrás; lo usa js/llamas-transicion.js. La promesa, al acabar. silenciar(true) suspende el sonido (el vídeo encima) y false lo reanuda. entrar(): la cámara se mete en el agujero, que crece hasta llenar la
 // pantalla de negro; la promesa se cumple al acabar. Todo procedural: canvas 2D + Web Audio (sin archivos).
 export function montarAgujero(raiz, op = {}) {
   const VERDE = [31, 224, 101];
@@ -46,7 +47,15 @@ export function montarAgujero(raiz, op = {}) {
 
   // La entrada: el radio crece (cada vez más rápido) hasta tapar toda la pantalla
   let entrada = null;   // { t0, dur, fin, hecho }
+  let lejos = null;     // { t0, dur, fin, hecho }: alejarse
   function crecer(now) {
+    if (lejos) {
+      const p = Math.min(1, (now - lejos.t0) / lejos.dur);
+      if (p >= 1 && !lejos.hecho) { lejos.hecho = true; lejos.fin(); }
+      // coge un poco de aire y se va, cada vez más deprisa
+      const q = Math.max(0, (p - .16) / .84);
+      return Math.max(.002, (1 + .06 * Math.sin(Math.min(1, p / .16) * Math.PI)) * Math.pow(1 - q, 2.2) );
+    }
     if (!entrada) return 1;
     const p = Math.min(1, (now - entrada.t0) / entrada.dur);
     if (p >= 1 && !entrada.hecho) { entrada.hecho = true; entrada.fin(); }
@@ -60,6 +69,7 @@ export function montarAgujero(raiz, op = {}) {
     pulso *= .94;
     const respira = 1 + Math.sin(t * .7) * .015 + pulso * .08;
     const RR = R * respira * crecer(now);
+    const cae = lejos ? Math.min(1, (now - lejos.t0) / lejos.dur) : 0;   // 0 → 1 mientras se aleja
 
     // fondo con estela (deja rastro suave)
     c.globalCompositeOperation = 'source-over';
@@ -73,11 +83,12 @@ export function montarAgujero(raiz, op = {}) {
       const d = Math.hypot(dx, dy) || 1;
       const tirón = (R * R * 6) / (d * d) * (1 + pulso * 3);
       const ang = Math.atan2(dy, dx) + .002 * (R * 3 / d) * (1 + pulso);
-      const nd = Math.max(0, d - tirón * .35 - .05);
+      const nd = Math.max(0, d - tirón * .35 - .05 - cae * cae * (6 + d * .075));
       const nx = cx + Math.cos(ang) * nd, ny = cy + Math.sin(ang) * nd;
-      const largo = Math.min(40, tirón * 4);
-      const a = (.25 + .6 * e.s) * (.6 + .4 * Math.sin(t * 2 + e.tw)) * Math.min(1, (nd - RR) / (R * .8));
-      if (nd < RR * 1.05) { // tragada: vuelve a nacer en el borde
+      const largo = Math.min(40, tirón * 4) + cae * cae * d * .22;
+      const a = (.25 + .6 * e.s) * (.6 + .4 * Math.sin(t * 2 + e.tw)) * Math.min(1, (nd - RR) / (R * .8)) * (1 - cae * cae * cae);
+      if (nd < RR * 1.05) { // tragada: vuelve a nacer en el borde (alejándose, ya no)
+        if (cae > .3) { e.x = e.y = -9; continue; }
         const b = Math.random() * Math.PI * 2, rr = Math.hypot(W, H) * .55;
         e.x = (cx + Math.cos(b) * rr) / W; e.y = (cy + Math.sin(b) * rr) / H; continue;
       }
@@ -89,6 +100,7 @@ export function montarAgujero(raiz, op = {}) {
       c.lineTo(nx + Math.cos(ang) * largo * .5, ny + Math.sin(ang) * largo * .5); c.stroke();
     }
 
+    const tam = lejos ? Math.max(.35, Math.min(1, RR / R)) : 1;   // los granos del disco, también más pequeños de lejos
     // halo exterior
     let g = c.createRadialGradient(cx, cy, RR * .9, cx, cy, RR * 4.2);
     g.addColorStop(0, `rgba(${VERDE},${.22 + pulso * .2})`);
@@ -114,12 +126,12 @@ export function montarAgujero(raiz, op = {}) {
     for (const p of disco) {
       if (Math.sin(p.a) >= 0) continue; // atrás
       const [x, y] = proy(p, p.r * RR);
-      pinta(p, x, y, .8, p.s * 1.6);
+      pinta(p, x, y, .8, p.s * 1.6 * tam);
       // imagen lenteada: arco por encima del agujero
       const lr = RR * (1.05 + (p.r - 1.1) * .32);
       const la = Math.PI + (p.a - Math.PI);           // misma longitud
       const lx = cx + Math.cos(la) * lr, ly = cy - Math.abs(Math.sin(la)) * lr * .95 - RR * .05;
-      pinta(p, lx, ly, .85, p.s * 1.3);
+      pinta(p, lx, ly, .85, p.s * 1.3 * tam);
     }
 
     // anillo de fotones
@@ -142,7 +154,7 @@ export function montarAgujero(raiz, op = {}) {
     for (const p of disco) {
       if (Math.sin(p.a) < 0) continue;
       const [x, y] = proy(p, p.r * RR);
-      pinta(p, x, y, 1, p.s * 1.8);
+      pinta(p, x, y, 1, p.s * 1.8 * tam);
     }
     c.globalCompositeOperation = 'source-over';
 
@@ -151,6 +163,7 @@ export function montarAgujero(raiz, op = {}) {
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
 
+    if (lejos?.hecho) { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); return; }
     // Dentro: todo negro, y ya no hace falta seguir dibujando
     if (entrada?.hecho) { c.fillStyle = '#030504'; c.fillRect(0, 0, W, H); return; }
     raf = requestAnimationFrame(frame);
@@ -224,10 +237,22 @@ export function montarAgujero(raiz, op = {}) {
     return promesa;
   }
 
+  function alejar(ms = 2000) {
+    if (lejos) return lejos.promesa;
+    pista.classList.add('fuera');
+    ui.inert = true; ui.style.transition = 'opacity .5s'; ui.style.opacity = '0';
+    if (master) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(0, ctx.currentTime + ms / 2000, ms / 5000); }
+    let fin; const promesa = new Promise(r => { fin = r; });
+    lejos = { t0: performance.now(), dur: ms, fin, promesa, hecho: false };
+    setTimeout(fin, ms + 800);
+    return promesa;
+  }
+
   let callado = false;
   return {
+    alejar,
     entrar,
     silenciar(si) { callado = si; if (ctx) (si ? ctx.suspend() : ctx.resume()).catch?.(() => {}); },
-    destruir() { entrada?.fin(); vivo = false; cancelAnimationFrame(raf); ro.disconnect(); raiz.removeEventListener('pointerdown', alTocar); document.removeEventListener('visibilitychange', visib); ctx && ctx.close(); raiz.innerHTML = ''; raiz.classList.remove('ag'); }
+    destruir() { entrada?.fin(); lejos?.fin(); vivo = false; cancelAnimationFrame(raf); ro.disconnect(); raiz.removeEventListener('pointerdown', alTocar); document.removeEventListener('visibilitychange', visib); ctx && ctx.close(); raiz.innerHTML = ''; raiz.classList.remove('ag'); }
   };
 }

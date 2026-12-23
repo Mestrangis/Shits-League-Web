@@ -17,6 +17,7 @@ const AJUSTES_POR_DEFECTO = {
   },
   temporadas: [
     { id: '26-27', nombre: '???', jornadas: null, hoja: '1UW3JRsjC8DHPsMwz9LjyRrqPo2SVTBUtiLkpL8LqCIg', rush: true, puntuacion: null },
+    { id: '00-01', nombre: 'En llamas', jornadas: null, hoja: '', tema: 'llamas', puntuacion: null },
     { id: '24-26', nombre: 'Temporada 24/26', jornadas: 16, hoja: '1EHGrFt2Y3QDCOdSV3fVgWvspzXYcir4SmDxOezdSLRY',
       puntuacion: { victoria: 3, empate: 1, derrota: 0, capitanVictoria: 7, capitanEmpate: 4, capitanDerrota: 2 } },
     { id: '23-24', nombre: 'Temporada 23/24', imagenes: [
@@ -125,6 +126,8 @@ function leerAjustes(escritos, defecto, avisar) {
       salida.hoja = base?.hoja ?? '';
     }
     if (t.rush === true) salida.rush = true;
+    if (t.tema === 'llamas') salida.tema = t.tema;
+    else if (t.tema !== undefined && t.tema !== null) avisar(`${donde}: el tema solo puede ser 'llamas'`);
     salida.puntuacion = puntuacion(t.puntuacion, base, donde);
     return salida;
   }

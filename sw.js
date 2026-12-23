@@ -21,6 +21,8 @@
    · admin.html (el portal de admin): otra página, pero va en la versión como el resto.
    · Wrapped de la 24/26 (wrapped-24-26/): es otra página, no la app. Tampoco se
      precarga: se guarda al abrirlo, en su caché y comprobado contra su huella.
+   · En llamas (video/llamas/ y assets/jugadores/llamas/: vídeos y cartas de la etapa): igual que
+     el Wrapped. Los vídeos se piden a trozos (Range) y se responden a trozos.
    · Fotos de las cartas (Cloudinary): caché propia, «primero la caché», con
      las 600 más recientes (el resto se borra).
    · Supabase, Google y el resto: directos a la red.
@@ -33,6 +35,7 @@ const CACHE_FOTOS = 'slr-fotos-cartas';
 const CACHE_FUENTES = 'sl-fuentes';
 const CACHE_AUDIO = 'slr-audio';
 const CACHE_WRAPPED = 'sl-wrapped';
+const CACHE_LLAMAS = 'sl-llamas';
 const PAGINAS_APARTE = new Set(['admin.html']);
 const MAX_FOTOS = 600;
 const ACTIVA = '__activa__.json';
@@ -189,7 +192,7 @@ self.addEventListener('activate', event => {
     const keys = await caches.keys();
     const heredadas = keys.some(k => DE_CODIGO.test(k)) && !keys.some(k => /^shits-league-v\d+-estado$/.test(k));
     // Fuera lo que no es de ahora (las de código se limpian al activar una versión)
-    const quedan = k => k === CACHE_ESTADO || [CACHE_FOTOS, CACHE_FUENTES, CACHE_AUDIO, CACHE_WRAPPED].includes(k) || DE_CODIGO.test(k);
+    const quedan = k => k === CACHE_ESTADO || [CACHE_FOTOS, CACHE_FUENTES, CACHE_AUDIO, CACHE_WRAPPED, CACHE_LLAMAS].includes(k) || DE_CODIGO.test(k);
     await Promise.all(keys.filter(k => !quedan(k)).map(k => caches.delete(k)));
     await self.clients.claim();
     // Las páginas abiertas con el código de antes de version.json: se recargan una vez para
@@ -241,6 +244,8 @@ self.addEventListener('message', event => {
 /* ── Peticiones ───────────────────────────────────────────────────────────── */
 const ES_FOTO_CARTA = url => url.hostname === 'res.cloudinary.com' && url.pathname.includes('/image/upload/c_fill,ar_5:7');
 
+const ES_DE_LLAMAS = /^(video|assets\/jugadores)\/llamas\//;
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -254,7 +259,11 @@ self.addEventListener('fetch', event => {
     if (ruta === 'version.json' || ruta === 'sw.js' || url.searchParams.has('v')) return;   // siempre de la red
     // Antes que la navegación a la app: el Wrapped es otra página
     if (pedida.startsWith('wrapped-24-26/')) {
-      event.respondWith(archivoWrapped(req, pedida.endsWith('/') ? `${pedida}index.html` : pedida));
+      event.respondWith(archivoAlPedirlo(req, pedida.endsWith('/') ? `${pedida}index.html` : pedida, 'wrapped', CACHE_WRAPPED));
+      return;
+    }
+    if (ES_DE_LLAMAS.test(pedida)) {
+      event.respondWith(archivoAlPedirlo(req, pedida, 'llamas', CACHE_LLAMAS));
       return;
     }
     event.respondWith(servir(req, ruta));
@@ -311,25 +320,25 @@ async function sonidoPartido(ruta, h) {
   return guardada;
 }
 
-/* ── Wrapped de la 24/26 ──────────────────────────────────────────────────── */
+/* ── Wrapped de la 24/26 y lo de En llamas ────────────────────────────────── */
 // De su caché si es el de esta versión; si no, de la red, comprobado, y se guarda. Si no se puede
-// comprobar (la red ya tiene otra versión), tal cual: es una página aparte y no se mezcla con nada
-const wrappedBajando = new Map();   // ruta → promesa: el móvil pide la música varias veces, a trozos
-async function archivoWrapped(req, ruta) {
-  const h = (await leerActiva())?.wrapped?.[ruta]?.[0];
+// comprobar (la red ya tiene otra versión), tal cual: no es código y no se mezcla con nada
+const bajandoAparte = new Map();   // ruta → promesa: el móvil pide la música y los vídeos varias veces, a trozos
+async function archivoAlPedirlo(req, ruta, parte, nombreCache) {
+  const h = (await leerActiva())?.[parte]?.[ruta]?.[0];
   if (!h) return fetch(req);
-  const cache = await caches.open(CACHE_WRAPPED);
+  const cache = await caches.open(nombreCache);
   const url = BASE + ruta;
   let r = await cache.match(url);
   if (r?.headers.get('x-huella') !== h) {
-    if (!wrappedBajando.has(ruta)) {
-      wrappedBajando.set(ruta, (async () => {
+    if (!bajandoAparte.has(ruta)) {
+      bajandoAparte.set(ruta, (async () => {
         const res = await descargar(ruta, h);
         await cache.put(url, new Response(await res.arrayBuffer(), { status: 200, headers: { 'Content-Type': res.headers.get('Content-Type'), 'x-huella': h } }));
-      })().finally(() => wrappedBajando.delete(ruta)));
+      })().finally(() => bajandoAparte.delete(ruta)));
     }
     try {
-      await wrappedBajando.get(ruta);
+      await bajandoAparte.get(ruta);
       r = await cache.match(url);
     } catch {
       return fetch(req);
@@ -337,7 +346,7 @@ async function archivoWrapped(req, ruta) {
   }
   return respuestaConRango(req, r);
 }
-// Safari pide la música por trozos y, si le llega entera, no la reproduce
+// Safari pide la música y los vídeos por trozos y, si le llega entera, no la reproduce
 async function respuestaConRango(req, r) {
   const rango = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || '');
   if (!rango) return r;

@@ -25,14 +25,15 @@ let terminarTransicion = () => {};
 let heroAlto = 0;
 
 /* ── Las pestañas de la temporada que se ve ──────────────────────────────── */
-const tabPorDefecto = () => (modoTemporada(temporadaPorId(STATE.season)) === 'archivo' ? 'clasificacion' : 'inicio');
+const tabPorDefecto = () => 'inicio';
 
-// Archivo: solo el historial. En curso o próxima: todas; Partidos solo si hay alguno que votar,
+// Archivo: el historial, sin Partidos. Con tema (En llamas), las suyas (js/llamas.js). En curso o próxima: todas; Partidos solo si hay alguno que votar,
 // y MVP después de Partidos mientras haya una votación en curso (si no, entre Asistentes y Plantilla)
 function ordenTabs() {
   const t = temporadaPorId(STATE.season);
   if (t.imagenes) return [];
-  if (modoTemporada(t) === 'archivo') return ['clasificacion', 'resumen', 'goleadores', 'asistentes', 'plantilla', 'mvp'];
+  if (t.tema) return tabsLlamas();
+  if (modoTemporada(t) === 'archivo') return ['inicio', 'resumen', 'clasificacion', 'goleadores', 'asistentes', 'mvp', 'plantilla'];
   const partidos = votacionesFuturas().length > 0;
   const enCurso = partidosOficiales().some(mvpAbierta);
   return [...(t.rush ? ['rush'] : []), 'inicio',
@@ -338,7 +339,7 @@ function initDeslizamiento() {
 // pestaña, nada): las flechas y compañía mueven siempre la página que se ve
 function initTeclado() {
   document.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || estaEnRush() || document.querySelector('.modal.open, .agujero-capa')) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || estaEnRush() || document.querySelector('.modal.open, .agujero-capa, .lt, dialog[open]')) return;
     if (e.target.closest?.('input, textarea, select, [contenteditable], iframe')) return;
     const pagina = paginaDe(STATE.activeTab);
     if (!pagina || document.body.classList.contains('archivo')) return;

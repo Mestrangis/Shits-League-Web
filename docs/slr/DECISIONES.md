@@ -2579,3 +2579,18 @@ Con `rendimiento-liga.mjs` (412×915, CPU ×4, «4G lenta», 3 pasadas), la vers
 - **«Crear hoja para una temporada nueva»** copia la hoja de la temporada en curso, deja solo las cabeceras y la comparte como lectura con el enlace. Necesita permiso de Drive: la primera vez, `autorizar` desde el editor del script.
 - **«Estado del sistema»** se ve con cualquier permiso y solo lee. La última pasada de avisos se guarda en `avisos:ultimaPasada` (el simulacro no cuenta).
 - **Capturas del manual:** `herramientas/capturas-manual.mjs`, todo de mentira (el Apps Script corre en `gas-falso.mjs`) y con un seguro que no deja pasar ninguna escritura ni notificación.
+
+## Shits League: la etapa En llamas
+
+- **Es una temporada más de `ajustes.js`** (`00-01`, entre la 24/26 y la 26/27) con `tema: 'llamas'`. Todo el estilo y lo especial depende de `tema`, nunca del id. El orden de las temporadas es el de la lista, no el del id, también en el Apps Script (antes ordenaba por id).
+- **Verla antes de activarla:** una temporada con `tema` por empezar solo sale en el selector a quien tiene el permiso de Temporada; ni los beta ni quien no ha entrado. Sin hoja no sale a nadie.
+- **El pistoletazo pasa a ser «Etapa en curso»:** se elige cualquiera. `rush_publico` es true solo si la temporada tiene `rush: true`.
+- **Con En llamas en curso, el agujero de votar no sale solo nunca** y no hay banner en su Inicio (ni en el de la 24/26 archivada): se entra por «???» en el selector.
+- **La 24/26 archivada conserva Inicio** y todo su historial, con la tarjeta del Wrapped; sin votaciones ni próximos partidos. El calendario solo se enseña en la etapa en curso (y en la vista previa de En llamas).
+- **Convocatorias y ajustes de la etapa, en su hoja** (pestañas `Convocatorias` y `Ajustes`), no en Supabase: así se editan también en el Excel. Los escribe el Apps Script: la convocatoria con el permiso de Partidos y los ajustes con el de Temporada, desde antes de empezar y nunca cuando ya es archivo.
+- **«Van N» solo sale con la convocatoria guardada.** El portal empieza con los síes de la votación de ese día, de la hoja de la etapa o de la temporada anterior.
+- **El estado del fuego** cuenta los días hasta el partido más cercano: los del calendario (también los de los últimos 45 días, para «Falta el resultado») y los jugados, amistosos incluidos. En empate manda el que está por jugar.
+- **La entrada** se apunta como vista al acabar (`SL_LLAMAS_ENTRADA`), y no sale si la app se abre desde un enlace a algo concreto: queda para la próxima vez. La alarma de instalar espera a que termine.
+- **El golpe del sonido va a mano (0,80 s):** `buscarGolpe` se queda con un bajón de la onda en 1,00.
+- **Vídeos y cartas, en su parte de `version.json` (`llamas`):** se guardan al pedirlos (caché `sl-llamas`), con respuesta a trozos para los vídeos. Solo se cargan el del estado actual y el siguiente.
+- **Vicu no es Víctor:** la cuenta «Víctor» no está emparejada con esa carta hasta que Marcos lo diga.

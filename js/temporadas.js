@@ -2,12 +2,14 @@
    SHITS LEAGUE — temporadas.js
    Qué es cada temporada. La lista (TEMPORADAS) y los enlaces se editan en ajustes.js, en
    la raíz, y llegan por js/lector-ajustes.js.
-   Qué es cada una lo dice el ajuste temporada_en_curso de Supabase (el botón «Empezar la
-   temporada» del panel de admin, en el perfil):
+   Qué es cada una lo dice el ajuste temporada_en_curso de Supabase («Etapa en curso», en el
+   portal de admin):
      · la en curso: la de por defecto, con todas las pestañas;
      · las más nuevas: próximas, igual que una en curso pero solo para los usuarios beta;
        la «???» sale para todos en el selector, con el agujero (js/agujero-app.js);
-     · las más viejas: archivo, solo el historial, sin votar.
+     · las más viejas: archivo, todo su historial (también Inicio), sin nada que votar ni próximos.
+   Una con «tema» (En llamas) tiene su propio estilo y, mientras es próxima, solo la ve quien
+   tiene el permiso de Temporada: es la forma de mirarla antes de activarla.
 ═══════════════════════════════════════════════ */
 
 // Lo mismo que js/slr/config.js (público), que es de Rush y no se carga hasta pulsar JUGAR.
@@ -54,20 +56,27 @@ function modoTemporada(t) {
   const i = TEMPORADAS.indexOf(t), curso = TEMPORADAS.findIndex(x => x.id === temporadaEnCursoId);
   return i < curso ? 'proxima' : i === curso ? 'en_curso' : 'archivo';
 }
-const temporadaProxima = () => TEMPORADAS[TEMPORADAS.findIndex(t => t.id === temporadaEnCursoId) - 1] ?? null;
-const temporadaAnteriorAlCurso = () => TEMPORADAS[TEMPORADAS.findIndex(t => t.id === temporadaEnCursoId) + 1] ?? null;
 
 // La temporada «???» mientras no haya empezado: el selector abre el agujero, sea quien sea
 const TEMPORADA_AGUJERO = '26-27';
 const esAgujero = t => t.id === TEMPORADA_AGUJERO && modoTemporada(t) === 'proxima';
 const temporadaAgujero = () => TEMPORADAS.find(esAgujero) ?? null;
 
-// ¿Esta sesión puede abrir la temporada? Las próximas, solo los usuarios beta
+// ¿Esta sesión puede abrir la temporada? Las próximas, solo los usuarios beta (las que tienen
+// tema, solo el admin de Temporada)
 function puedeAbrirTemporada(t) {
+  if (t.tema && !t.hoja) return false;   // aún no hay nada que ver
+  if (t.tema && modoTemporada(t) === 'proxima') return tienePermiso('temporada');
   return modoTemporada(t) !== 'proxima' || (!!getSessionPlayer() && rushAccesoGuardado() === true);
 }
 // ¿Sale en el selector? Sin sesión aún no se sabe si es beta: sale, y al elegirla se pide el código
-const temporadaEnSelector = t => esAgujero(t) || puedeAbrirTemporada(t) || (modoTemporada(t) === 'proxima' && !getSessionPlayer());
+const temporadaEnSelector = t => esAgujero(t) || puedeAbrirTemporada(t) || (!t.tema && modoTemporada(t) === 'proxima' && !getSessionPlayer());
 
 // La temporada con Rush que puede abrir esta sesión
 const temporadaConRush = () => TEMPORADAS.find(t => t.rush && puedeAbrirTemporada(t)) ?? null;
+
+// Los próximos partidos del calendario, solo en la etapa en curso (y en la previa del admin de una con tema)
+const conCalendario = t => modoTemporada(t) === 'en_curso' || (!!t.tema && modoTemporada(t) === 'proxima');
+// El tema de la temporada que se está viendo, y el de la que está en curso
+const temaVisto = () => temporadaPorId(STATE.season)?.tema ?? null;
+const temaEnCurso = () => temporadaPorId(temporadaEnCursoId)?.tema ?? null;

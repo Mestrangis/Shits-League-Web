@@ -498,7 +498,7 @@ try {
       // Y al pasar a la otra, sus números
       await r.page.$eval('#seasonToggle', t => t.click());
       await r.page.$eval('.season-dropdown__item[data-season="24-26"]', b => b.click());
-      await r.page.waitForFunction(() => STATE.season === '24-26' && STATE.activeTab === 'clasificacion');
+      await r.page.waitForFunction(() => STATE.season === '24-26' && STATE.activeTab === 'inicio');
       await r.ctx.close();
     }
   }

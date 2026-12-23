@@ -1,0 +1,13 @@
+/* La entrada de «Shits League en llamas» (js/llamas-transicion.js) */
+.lt{position:fixed;inset:0;z-index:460;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+/* el negro de detrás, aparte: la capa del fuego se suma (screen) a la sección, y con él dentro no podría */
+.lt-negro{position:fixed;inset:0;z-index:459;background:#000;pointer-events:none;transition:opacity .8s ease-out}
+.lt-negro.es-fuera{opacity:0}
+.lt.es-bum{mix-blend-mode:screen}
+.lt.es-bum{pointer-events:none}
+.lt-hueco{position:absolute;inset:0;overflow:hidden}
+.lt-ag{position:absolute;inset:0}
+.lt-punto{position:absolute;left:50%;top:46%;width:120px;height:120px;margin:-60px;border-radius:50%;opacity:0;background:radial-gradient(circle,#fff 0 7%,#ffd98a 12%,#ff7a1890 24%,#ff3b0030 45%,#0000 68%)}
+.lt-bum{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 46%;transform-origin:50% 46%;visibility:hidden}
+.lt.es-bum .lt-bum{visibility:visible}
+.lt-luz{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at 50% 46%,#fff 0 30%,#ffe2a0 60%,#ff9a3c)}

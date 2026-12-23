@@ -152,7 +152,7 @@ try {
     check(await page.$eval('[data-pa-fase-pedir="agujero"]', b => b.disabled), 'el botón de la fase actual, desactivado');
     check(await esperar(page, '[data-pa-recuento]', 'Faltan por votar'), 'el recuento con nombres');
     check(await page.$('a[href="./#agujero-prueba"]') !== null, 'el modo prueba');
-    check(await page.$('[data-pa-temporada="empezar"]') !== null, 'el pistoletazo, aparte');
+    check(await page.$('[data-pa-etapa="26-27"]') !== null, 'la etapa en curso, aparte');
     await page.click('[data-pa-fase-pedir="votacion"]');
     check((await texto(page, '[data-pa-salida="fase"]')).includes('¿Abrir la votación?'), 'abrir la votación pide confirmación');
     check(gas.estado.agujero.fase === 'agujero', 'sin confirmar, nada cambia');

@@ -14,7 +14,7 @@
 ## Diseño
 - Sin emojis en la interfaz ni en las notificaciones: iconos propios de `img/iconos/`. Si falta uno, dímelo, no lo inventes. (Los de Rush siguen pendientes: `docs/slr/EMOJIS-RUSH.md`.)
 - Los textos del Excel son míos (como la copa de un nombre): no los toques.
-- Lo que viene del chat de diseño se integra tal cual, sin cambiar dibujo, textos ni tiempos: `js/alarma.js`, `js/agujero.js`, `js/votacion-t2-animaciones.js` y sus CSS, `wrapped-24-26/` y las animaciones de los partidos de Rush.
+- Lo que viene del chat de diseño se integra tal cual, sin cambiar dibujo, textos ni tiempos: `js/alarma.js`, `js/agujero.js`, `js/votacion-t2-animaciones.js`, `js/llamas-transicion.js` y sus CSS, `wrapped-24-26/` y las animaciones de los partidos de Rush.
 - El verde de la liga es `var(--verde)`; `#3ddc84` es el de Rush.
 - Sin vibraciones (`navigator.vibrate`).
 
@@ -31,7 +31,7 @@
 JavaScript sin frameworks ni compilación. Dos partes: la Shits League (la liga real) y Rush (juego de cartas).
 
 **Carpetas y archivos**
-- `index.html`, `js/`, `css/`: la app. `js/app.js` arranca y lleva las pestañas; `sheets.js` lee el Excel y habla con el Apps Script; `session.js` y `cuentas.js`, login, cuentas y permisos; `temporadas.js`, las temporadas; `inicio.js`, `mvp.js`, `votacion.js`, `calendar.js`, sus pantallas; `instalar-app.js` y `push.js`, instalar y notificaciones; `agujero-app.js` y `votacion-t2.js`, el agujero y la votación de la Temporada 2.
+- `index.html`, `js/`, `css/`: la app. `js/app.js` arranca y lleva las pestañas; `sheets.js` lee el Excel y habla con el Apps Script; `session.js` y `cuentas.js`, login, cuentas y permisos; `temporadas.js`, las temporadas; `inicio.js`, `mvp.js`, `votacion.js`, `calendar.js`, sus pantallas; `instalar-app.js` y `push.js`, instalar y notificaciones; `agujero-app.js` y `votacion-t2.js`, el agujero y la votación de la Temporada 2; `llamas.js` (y `css/llamas.css`), la etapa En llamas (las temporadas con `tema: 'llamas'`).
 - `admin.html`, `js/admin.js`, `js/admin-partidos.js`, `css/admin.css`: el portal de admin. No carga la app.
 - `ajustes.js`: lo que edito a mano. Lo lee `js/lector-ajustes.js`, con valores por defecto: un ajuste nuevo va en los dos.
 - `js/rush-panel.js` (la pestaña) y `js/slr/` (Rush: `rush.js`, `pantallas/`, `partido/`, motores).
@@ -42,6 +42,7 @@ JavaScript sin frameworks ni compilación. Dos partes: la Shits League (la liga 
 
 **Dónde vive cada dato**
 - Excel (una hoja de Google por temporada): Jugadores, Jornadas, Votaciones, MVPs y Dispositivos. Es la verdad de la liga; el portal escribe en él y yo también lo edito a mano.
+- Hoja de En llamas: además, Convocatorias (quién va a cada partido) y Ajustes (la frase, los días y las pestañas); se cambian en el portal o a mano.
 - Supabase: cuentas, huellas y permisos (`usuarios`, `codigos`), temporada en curso y fase del agujero (`ajustes`), y todo Rush.
 - `ajustes.js`: temporadas (id, hoja, puntuación), textos, vídeos, documentos e interruptores. El Apps Script también lee de aquí las temporadas.
 - Propiedades del Apps Script: votos de la Temporada 2 (`agv:`), avisos enviados (`av:`) y su registro.

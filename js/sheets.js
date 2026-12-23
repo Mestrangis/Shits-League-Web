@@ -11,6 +11,8 @@ const SHEET_JUGADORES = 'Jugadores';
 const SHEET_JORNADAS  = 'Jornadas';
 const SHEET_VOTACIONES = 'Votaciones';
 const SHEET_MVPS = 'MVPs';
+const SHEET_CONVOCATORIAS = 'Convocatorias';   // estas dos, solo en las etapas con tema (js/llamas.js)
+const SHEET_AJUSTES_ETAPA = 'Ajustes';
 
 // Apps Script de votaciones (solo escritura de votos; apps-script/votos.gs): uno solo para todas
 // las temporadas, que escribe en la hoja de la temporada que le llega
@@ -114,6 +116,26 @@ async function fetchVotaciones() {
     }));
   } catch (e) {
     console.warn('[sheets] fetchVotaciones:', e);
+    return null;
+  }
+}
+
+// ── Convocatorias y Ajustes de la etapa ───────────────────────────────────
+// Pestañas: fecha | jugadores, y clave | valor (y una explicación al lado, que no se usa)
+async function fetchConvocatorias() {
+  try {
+    return (await sheetsFetch(SHEET_CONVOCATORIAS)).filter(r => r.fecha)
+      .map(r => ({ fecha: normalizarFecha(r.fecha), jugadores: splitNombres(r.jugadores) }));
+  } catch (e) {
+    console.warn('[sheets] fetchConvocatorias:', e);
+    return null;
+  }
+}
+async function fetchAjustesEtapa() {
+  try {
+    return (await sheetsFetch(SHEET_AJUSTES_ETAPA)).filter(r => r.clave).map(r => ({ clave: r.clave, valor: r.valor || '' }));
+  } catch (e) {
+    console.warn('[sheets] fetchAjustesEtapa:', e);
     return null;
   }
 }

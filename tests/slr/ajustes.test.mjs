@@ -58,7 +58,7 @@ for (const [que, texto] of [
 }
 
 test('sin ajustes.js (no ha cargado): todo por defecto', () => {
-  assert.equal(cargar().ev('TEMPORADAS.length'), 3);
+  assert.equal(cargar().ev('TEMPORADAS.length'), 4);
 });
 
 test('una coma de más no es un error', () => {

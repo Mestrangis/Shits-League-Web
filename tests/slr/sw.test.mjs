@@ -47,10 +47,10 @@ function almacen() {
 }
 
 // Un despliegue: { ruta: contenido } de la app y de Rush → su version.json
-function desplegar(app, rush, { audio = {}, commit = 'c0ffee1' } = {}) {
+function desplegar(app, rush, { audio = {}, llamas = {}, commit = 'c0ffee1' } = {}) {
   const huellas = o => Object.fromEntries(Object.entries(o).map(([r, t]) => [r, [h12(t), Buffer.byteLength(t)]]));
-  const m = { app: huellas(app), rush: huellas(rush), audio: huellas(audio) };
-  return { version: h12(JSON.stringify([m.app, m.rush, m.audio])), commit, fecha: '2026-10-29T10:00:00Z', ...m, contenido: { ...app, ...rush, ...audio } };
+  const m = { app: huellas(app), rush: huellas(rush), audio: huellas(audio), llamas: huellas(llamas) };
+  return { version: h12(JSON.stringify([m.app, m.rush, m.audio])), commit, fecha: '2026-10-29T10:00:00Z', ...m, contenido: { ...app, ...rush, ...audio, ...llamas } };
 }
 const A = desplegar(
   { 'index.html': 'inicio A', 'admin.html': 'portal A', 'js/app.js': 'app A', 'css/main.css': 'css', 'js/rush-panel.js': 'panel' },
@@ -296,6 +296,24 @@ test('sonidos: no se precargan; al pedirlos se guardan comprobados, y si cambian
   await sw.instalar(B2, ['app']);
   await sw.activar(B2.version);
   assert.equal(await sw.texto('audio/partido/gol_1.mp3'), 'gol uno nuevo');
+});
+
+test('vídeos de En llamas: al pedirlos se guardan enteros, y a trozos se responden a trozos', async () => {
+  const V = 'video/llamas/aviva.mp4';
+  const L = desplegar({ 'index.html': 'inicio' }, {}, { llamas: { [V]: '0123456789' } });
+  const sw = arrancar({ servidor: { despliegue: L } });
+  await sw.instalar(L, ['app']);
+  await sw.activar(L.version);
+  assert.ok(!sw.red().some(u => u.startsWith('video/')), 'no se instalan con la app');
+  sw.pedidos.length = 0;
+  const pedir = rango => sw.evento('fetch', { request: { url: BASE + V, method: 'GET', mode: 'no-cors', headers: new Headers(rango ? { range: rango } : {}) } }).respuesta;
+  const r = await pedir('bytes=0-1');
+  assert.deepEqual([r.status, r.headers.get('content-range'), await r.text()], [206, 'bytes 0-1/10', '01']);
+  const fin = await pedir('bytes=7-');
+  assert.deepEqual([fin.status, fin.headers.get('content-range'), await fin.text()], [206, 'bytes 7-9/10', '789']);
+  const todo = await pedir();
+  assert.deepEqual([todo.status, await todo.text()], [200, '0123456789']);
+  assert.equal(sw.pedidos.length, 1, 'de la red, una sola vez');
 });
 
 test('fotos de las cartas: con CORS, de la caché la segunda vez y solo las 600 más recientes', async () => {

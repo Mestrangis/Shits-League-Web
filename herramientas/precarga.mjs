@@ -1,10 +1,11 @@
 // Genera version.json, la etiqueta de versión de la app: la versión, el commit y la fecha del
-// despliegue y la huella (resumen del contenido y tamaño) de cada archivo, en cuatro partes:
+// despliegue y la huella (resumen del contenido y tamaño) de cada archivo, en cinco partes:
 //   · app: la Shits League normal; se instala con la app.
 //   · rush: Shits League Rush (js/slr/, css/slr.css, css/acabados/, img/slr/ y lo de
 //     assets/ que solo cita Rush); se descarga al pulsar JUGAR.
 //   · audio: los sonidos de los partidos (audio/); no se precargan, se guardan al pedirlos.
 //   · wrapped: el Wrapped de la 24/26 (wrapped-24-26/); tampoco, y se guarda al abrirlo.
+//   · llamas: los vídeos y las cartas de En llamas (video/llamas/ y assets/jugadores/llamas/); igual.
 // La app lo pide siempre sin caché (js/version.js) y el service worker comprueba cada
 // archivo que descarga contra su huella (sw.js).
 //   node herramientas/precarga.mjs   → escribe version.json (no está en el repo: lo genera
@@ -45,7 +46,7 @@ export const esDeRush = ruta => /^(js\/slr\/|css\/slr\.css$|css\/acabados\/|img\
 function assetsDeLaWeb() {
   const fuentes = ['index.html', 'manifest.json', ...todos('css').filter(f => f.endsWith('.css')), ...todos('js').filter(f => f.endsWith('.js'))]
     .map(f => [f, leerNormalizado(f).toString('utf8')]);
-  return todos('assets').filter(f => /\.(png|svg)$/i.test(f) && statSync(join(RAIZ, f)).size <= 300 * 1024)
+  return todos('assets').filter(f => /\.(png|svg)$/i.test(f) && !f.startsWith('assets/jugadores/llamas/') && statSync(join(RAIZ, f)).size <= 300 * 1024)
     .map(f => [f, fuentes.filter(([, t]) => t.includes(f) || t.includes(f.slice('assets/'.length))).map(([g]) => g)])
     .filter(([, quien]) => quien.length);
 }
@@ -99,9 +100,10 @@ export function generar({ commit, fecha } = {}) {
   const rush = todas.filter(r => esDeRush(r) || deRush.has(r));
   const app = todas.filter(r => !rush.includes(r));
   const audio = (existsSync(join(RAIZ, 'audio')) ? todos('audio') : []).filter(f => SONIDO.test(f)).sort();
-  const m = { app: huellas(app), rush: huellas(rush), audio: huellas(audio), wrapped: huellas(todos('wrapped-24-26').sort()) };
+  const m = { app: huellas(app), rush: huellas(rush), audio: huellas(audio), wrapped: huellas(todos('wrapped-24-26').sort()),
+    llamas: huellas([...todos('video/llamas'), ...todos('assets/jugadores/llamas')].sort()) };
   return {
-    version: resumen([m.app, m.rush, m.audio, m.wrapped]),
+    version: resumen([m.app, m.rush, m.audio, m.wrapped, m.llamas]),
     commit: commit ?? process.env.SL_COMMIT ?? (git(['rev-parse', '--short=7', 'HEAD']) || 'local'),
     fecha: fecha ?? process.env.SL_FECHA ?? (git(['log', '-1', '--format=%cI']) || new Date().toISOString()),
     ...m,
@@ -113,5 +115,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const v = generar();
   writeFileSync(join(RAIZ, 'version.json'), JSON.stringify(v) + '\n');
   const kb = o => Math.round(Object.values(o).reduce((s, a) => s + a[1], 0) / 1024);
-  console.log(`version.json: ${v.version} (${v.commit}, ${v.fecha}) · Shits League ${Object.keys(v.app).length} archivos (${kb(v.app)} KB) · Rush ${Object.keys(v.rush).length} (${kb(v.rush)} KB) · sonidos ${Object.keys(v.audio).length} · Wrapped ${Object.keys(v.wrapped).length}`);
+  console.log(`version.json: ${v.version} (${v.commit}, ${v.fecha}) · Shits League ${Object.keys(v.app).length} archivos (${kb(v.app)} KB) · Rush ${Object.keys(v.rush).length} (${kb(v.rush)} KB) · sonidos ${Object.keys(v.audio).length} · Wrapped ${Object.keys(v.wrapped).length} · En llamas ${Object.keys(v.llamas).length} (${kb(v.llamas)} KB)`);
 }

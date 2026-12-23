@@ -108,7 +108,7 @@ test('el ajustes.js de verdad: el script ve las mismas temporadas con hoja que l
   const g = montar({ ajustes: texto });
   g.fijarHuellaAdmin('codigo-marcos');
   const r = g.votar({ action: 'estadoSistema', codigo: 'codigo-marcos' });
-  const web = vm.runInNewContext(`${texto}\n;AJUSTES.temporadas.filter(t => typeof t.hoja === 'string').map(t => t.id).sort()`);
+  const web = vm.runInNewContext(`${texto}\n;AJUSTES.temporadas.filter(t => typeof t.hoja === 'string').map(t => t.id).reverse()`);
   assert.deepEqual(r.temporadas, [...web]);
   assert.ok(r.temporadas.includes('24-26') && r.temporadas.includes('26-27'));
 });
@@ -151,6 +151,83 @@ test('crear hoja para una temporada nueva: copia sin filas, compartida y con la 
   assert.deepEqual(copia.hojas.Jornadas[0], CAB_JORNADAS);
   assert.equal(g.hojas.Jornadas.length, 2, 'la de la temporada en curso, intacta');
   assert.deepEqual(g.estado.compartidas, [{ id: 'copia-1', acceso: 'ANYONE_WITH_LINK', permiso: 'VIEW' }]);
+});
+
+/* ── En llamas ───────────────────────────────────────────────────────────── */
+const AJUSTES_LLAMAS = hoja => `var AJUSTES = { temporadas: [ { id: '26-27', nombre: '???', hoja: 'h2627', rush: true },
+  { id: '00-01', nombre: 'En llamas', hoja: '${hoja}', tema: 'llamas' }, { id: '24-26', nombre: 'T', hoja: 'hoja-principal' } ] };`;
+const manana = new Date(Date.now() + 86400000);
+const diaDe = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(d);
+// La 24/26 con una votación mañana y la hoja de En llamas recién creada desde el portal
+function montarLlamas() {
+  const g = montar({ ajustes: AJUSTES_LLAMAS(''), eventos: [{ id: 'e1', inicio: manana.getTime(), titulo: 'Amistoso', lugar: 'Codema' }] });
+  g.fijarHuellaAdmin('codigo-marcos');
+  g.fijarHuellaAdmin('codigo-ana', ['partidos'], 'Ana');
+  const j = d => fila(CAB_JUGADORES, { rating: '80', pos: 'MC', carta_url: 'vieja.png', ...d });
+  g.hojas.Jugadores.push(j({ nombre: 'Junquera', alias: 'Hugo' }), j({ nombre: 'De la Mano 🏆', alias: 'Jorge' }), j({ nombre: 'Markis', alias: 'Marcos, Marquis' }));
+  g.hojas.Votaciones.push(fila(CAB_VOTACIONES, { id: '1', fecha: diaDe(manana), hora: '18:00', jugadores_si: 'Marcos, Hugo', jugadores_no: 'Jorge' }));
+  const antes = JSON.stringify(g.hojas);
+  const r = pedir(g, 'crearHojaTemporada', 'codigo-marcos', { id: '00-01', nombre: 'En llamas' });
+  assert.equal(r.ok, true, r.error);
+  g.fijarAjustes(AJUSTES_LLAMAS(r.id));
+  g.nuevaEjecucion();
+  return { g, r, antes, hojas: g.libros[r.id].hojas };
+}
+const etapa = (g, action, codigo, datos = {}) => g.votar({ action, codigo, temporada: '00-01', ...datos });
+
+test('el orden de las temporadas es el de ajustes.js: con En llamas en curso, la 24/26 ya no se vota', () => {
+  const { g } = montarLlamas();
+  assert.deepEqual(pedir(g, 'estadoSistema', 'codigo-marcos').temporadas, ['24-26', '00-01', '26-27']);
+  g.estado.enCurso = '00-01';
+  assert.match(g.votar({ action: 'votar', id: '1', nombre: 'Hugo', voto: 'si', temporada: '24-26' }).error, /ya ha terminado/);
+});
+
+test('crear la hoja de En llamas: los mismos jugadores con su carta, los que faltaban y sus dos pestañas', () => {
+  const { r, g, antes, hojas } = montarLlamas();
+  assert.match(r.linea, /hoja: 'copia-1', tema: 'llamas', puntuacion: null/);
+  const [cab, ...filas] = hojas.Jugadores;
+  const js = filas.map(f => Object.fromEntries(cab.map((c, i) => [c, f[i]])));
+  assert.equal(js.length, 18);
+  assert.deepEqual(js[1], { nombre: 'De la Mano 🏆', rating: '0', pos: '', bandera: '', carta_url: 'assets/jugadores/llamas/delamano.webp', alias: 'Jorge' });
+  assert.equal(js[2].nombre + js[2].carta_url, 'Markisassets/jugadores/llamas/marcos.webp', 'por su alias, sin cambiarle el nombre');
+  assert.ok(js.some(p => p.nombre === 'Vicu' && p.alias === ''), 'Vicu, sin emparejar con nadie');
+  assert.equal(new Set(js.map(p => p.carta_url)).size, 18, 'una carta cada uno');
+  for (const n of ['Jornadas', 'Votaciones', 'MVPs', 'Dispositivos']) assert.equal(hojas[n].length, 1, n);
+  assert.equal(JSON.stringify(g.hojas), antes, 'la de la 24/26, intacta');
+});
+
+test('convocatoria: empieza con los síes de la 24/26 y se guarda en la hoja de la etapa, una por fecha', () => {
+  const { g, antes, hojas } = montarLlamas();
+  let p = etapa(g, 'etapaAdmin', 'codigo-ana').partidos[0];
+  assert.equal(p.fecha, diaDe(manana));
+  assert.equal(p.guardada, null);
+  assert.deepEqual(p.si, ['Markis', 'Junquera'], 'con los nombres de la hoja');
+  assert.equal(etapa(g, 'guardarConvocatoria', 'codigo-nadie', { fecha: p.fecha, jugadores: [] }).error, NO);
+  assert.equal(etapa(g, 'guardarConvocatoria', 'codigo-ana', { fecha: p.fecha, jugadores: ['Markis', 'De la Mano 🏆', 'Markis'] }).ok, true, 'antes de activarla también');
+  g.estado.enCurso = '00-01';
+  assert.equal(etapa(g, 'guardarConvocatoria', 'codigo-ana', { fecha: p.fecha, jugadores: ['Vicu', 'De la Mano 🏆'] }).ok, true);
+  assert.equal(JSON.stringify(hojas.Convocatorias), JSON.stringify([['fecha', 'jugadores'], [p.fecha, 'Vicu, De la Mano 🏆']]));
+  p = etapa(g, 'etapaAdmin', 'codigo-ana').partidos[0];
+  assert.deepEqual(p.guardada, ['Vicu', 'De la Mano 🏆']);
+  assert.match(etapa(g, 'guardarConvocatoria', 'codigo-ana', { fecha: '', jugadores: [] }).error, /fecha/);
+  // En la 24/26, nunca; y terminada la etapa, tampoco
+  assert.match(pedir(g, 'guardarConvocatoria', 'codigo-ana', { fecha: p.fecha, jugadores: ['Vicu'] }).error, /no tiene convocatorias/);
+  g.estado.enCurso = '26-27';
+  assert.match(etapa(g, 'guardarConvocatoria', 'codigo-ana', { fecha: p.fecha, jugadores: ['Vicu'] }).error, /en curso/);
+  assert.equal(JSON.stringify(g.hojas), antes, 'la hoja de la 24/26, intacta');
+});
+
+test('ajustes de la etapa: con el permiso de Temporada, solo los que existen y con valores que valen', () => {
+  const { g, hojas } = montarLlamas();
+  const guardar = (ajustes, codigo = 'codigo-marcos') => etapa(g, 'guardarAjustesEtapa', codigo, { ajustes });
+  assert.equal(guardar({ frase: 'x' }, 'codigo-ana').error, NO);
+  assert.match(guardar({ otra: 'x' }).error, /no existe/);
+  assert.match(guardar({ dias_arde: 'diez' }).error, /número/);
+  assert.match(guardar({ dias_arde: 40 }).error, /menos/, 'más que los de «se apaga» (30)');
+  assert.equal(guardar({ frase: '', dias_arde: '12', ver_mvp: 'si' }).ok, true);
+  const a = etapa(g, 'etapaAdmin', 'codigo-marcos').ajustes;
+  assert.deepEqual([a.frase, a.dias_arde, a.dias_apaga, a.ver_mvp, a.ver_goleadores], ['', '12', '30', 'si', 'no']);
+  assert.equal(hojas.Ajustes.length, 8, 'en su fila, sin repetir');
 });
 
 test('ningún admin escrito en el script: solo los permisos de Supabase', () => {

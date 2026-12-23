@@ -9,7 +9,9 @@ const URL_AJUSTES = 'https://mestrangis.github.io/Shits-League-Web/ajustes.js';
 const COPIA_TEMPORADAS = 'ajustes:temporadas';
 let temporadasDeEstaPasada = null;
 
-// [{ id, hoja }] de la más vieja a la más nueva, a partir del texto de ajustes.js; null si no vale.
+// [{ id, hoja, tema }] de la más vieja a la más nueva, a partir del texto de ajustes.js; null si no
+// vale. El orden es el de la lista de ajustes.js (allí, la más nueva la primera), no el del id: En
+// llamas (00-01) va entre la 24/26 y la 26/27. tema: solo si lo tiene.
 // Solo las que tienen hoja (las de archivo, con imágenes, no)
 function temporadasDeAjustes(texto) {
   let ajustes = null;
@@ -22,8 +24,8 @@ function temporadasDeAjustes(texto) {
   if (!ajustes || !Array.isArray(ajustes.temporadas)) return null;
   const lista = ajustes.temporadas
     .filter(t => t && typeof t.id === 'string' && /^\d{2}-\d{2}$/.test(t.id.trim()) && typeof t.hoja === 'string' && /^[\w-]*$/.test(t.hoja.trim()))
-    .map(t => ({ id: t.id.trim(), hoja: t.hoja.trim() }))
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .map(t => ({ id: t.id.trim(), hoja: t.hoja.trim(), ...(t.tema ? { tema: String(t.tema) } : {}) }))
+    .reverse();
   return lista.some(t => t.hoja) ? lista : null;
 }
 
@@ -56,6 +58,7 @@ function temporadasConHoja() {
 }
 // La hoja de esa temporada: su id, '' si aún no tiene, undefined si no existe
 const hojaDe = id => { const t = temporadasConHoja().find(x => x.id === id); return t ? t.hoja : undefined; };
+const temaDe = id => (temporadasConHoja().find(x => x.id === id) || {}).tema || '';
 const ordenTemporadas = () => temporadasConHoja().map(t => t.id);
 // De dónde sale la temporada en curso: la lectura pública de Supabase, sin nada secreto
 const SUPABASE_URL = 'https://vtqhefwspnqsjskqkxqg.supabase.co';
@@ -114,6 +117,9 @@ function doPost(e) {
       if (body.action === 'borrarPartido') return json(borrarPartido(body));
       if (body.action === 'proponerFecha') return json(proponerFecha(body));
       if (body.action === 'quitarFecha') return json(quitarFecha(body));
+      if (body.action === 'etapaAdmin') return json(etapaAdmin(body));
+      if (body.action === 'guardarConvocatoria') return json(guardarConvocatoria(body));
+      if (body.action === 'guardarAjustesEtapa') return json(guardarAjustesEtapa(body));
       return json(ejecutarAvisos(Date.now(), true));
     }
     return json({ ok: false, error: 'Acción desconocida' });
@@ -278,9 +284,10 @@ const CALENDARIO_ID = '38a5afd4c120a661ffbf3e4392af235b395891931485fb16ebca3e152
 const SECCION_DE_ACCION = {
   agujeroRecuento: 'temporada', avisarAgujero: 'temporada', crearHojaTemporada: 'temporada',
   partidosAdmin: 'partidos', guardarPartido: 'partidos', borrarPartido: 'partidos', proponerFecha: 'partidos', quitarFecha: 'partidos',
+  guardarConvocatoria: 'partidos', guardarAjustesEtapa: 'temporada',
   listaDispositivos: 'notificaciones', notificacionPrueba: 'notificaciones', simulacroAvisos: 'notificaciones',
   enviarNotificacionAdmin: 'notificaciones', ultimosAvisos: 'notificaciones',
-  estadoSistema: '',
+  estadoSistema: '', etapaAdmin: '',
 };
 
 // Lista de todos los jugadores registrados (nombre canónico = el del login, igual que en ajustes.js)
@@ -524,7 +531,11 @@ function estadoSistema() {
 // Una hoja para una temporada nueva: copia la de la temporada en curso con las mismas pestañas y
 // columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la web).
 // Devuelve la línea que hay que añadir en ajustes.js. Necesita el permiso de Google Drive (autorizar)
+// En una etapa con tema (En llamas), con sus jugadores y sus pestañas ya puestas (prepararHojaLlamas).
 function crearHojaTemporada(body) {
+  // ajustes.js, recién leído: si la temporada se acaba de añadir, la copia de 10 minutos no la tiene
+  temporadasDeEstaPasada = null;
+  if (typeof CacheService !== 'undefined') CacheService.getScriptCache().remove(COPIA_TEMPORADAS);
   const id = String(body.id || '').trim();
   const nombre = String(body.nombre || '').replace(/['\\\r\n]/g, '').trim().slice(0, 40);
   if (!/^\d{2}-\d{2}$/.test(id)) return { ok: false, error: 'La temporada tiene que ser como 27-28' };
@@ -537,11 +548,16 @@ function crearHojaTemporada(body) {
   lock.waitLock(10000);
   try {
     const original = SpreadsheetApp.openById(hojaDe(base));
-    const copia = original.copy(`Shits League ${id.replace('-', '/')}`);
+    const tema = temaDe(id);
+    const copia = original.copy(tema ? `Shits League - ${nombre}` : `Shits League ${id.replace('-', '/')}`);
+    const jugadores = tema ? filasDe(copia.getSheetByName('Jugadores')) : [];
     copia.getSheets().forEach(sh => {
       const ultima = sh.getLastRow();
-      if (ultima > 1) sh.deleteRows(2, ultima - 1);
+      if (ultima <= 1) return;
+      if (sh.getMaxRows() === ultima) sh.insertRowAfter(ultima);   // Sheets no deja borrar todas las filas
+      sh.deleteRows(2, ultima - 1);
     });
+    if (tema) prepararHojaLlamas(copia, jugadores);
     const archivo = DriveApp.getFileById(copia.getId());
     archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     // Junto a la de la temporada en curso, si se puede
@@ -553,7 +569,7 @@ function crearHojaTemporada(body) {
     return {
       ok: true, id: hoja, url: copia.getUrl(), base,
       pestanas: copia.getSheets().map(sh => sh.getName()),
-      linea: `{ id: '${id}', nombre: '${nombre}', jornadas: null, hoja: '${hoja}', puntuacion: null },`,
+      linea: `{ id: '${id}', nombre: '${nombre}', jornadas: null, hoja: '${hoja}',${tema ? ` tema: '${tema}',` : ''} puntuacion: null },`,
     };
   } catch (err) {
     if (/autoriz|authoriz|permission|permiso/i.test(err.message)) return { ok: false, error: 'Falta dar permiso de Google Drive al Apps Script: abre el editor y ejecuta «autorizar» una vez.' };
@@ -586,13 +602,19 @@ const COLUMNAS_NUMERO = ['numero', 'goles_local', 'goles_visitante', 'id'];
 const ULTIMA_VOTACION = 'portal:ultimaVotacion:';   // + temporada: el último id dado (no se reutiliza al quitar una)
 
 // Una pestaña de la temporada en curso, con sus filas (los valores como se ven) y su número de fila
-function hojaDelPortal(body, nombre, columnas) {
+// deLaEtapa: la convocatoria y los ajustes de una etapa con tema se pueden preparar antes de que
+// empiece (nunca después), y sus pestañas se crean si faltan
+function hojaDelPortal(body, nombre, columnas, deLaEtapa = false) {
   const id = body.temporada;
   if (!id || !hojaDe(id)) return { error: 'Esa temporada aún no tiene hoja' };
+  if (deLaEtapa && !temaDe(id)) return { error: 'Esa temporada no tiene convocatorias ni ajustes propios' };
   const curso = temporadaEnCurso();
-  if (curso && curso !== id) return { error: 'Solo se puede cambiar la temporada en curso. Recarga el portal.' };
+  const orden = ordenTemporadas();
+  const antesDeEmpezar = deLaEtapa && orden.includes(curso) && orden.indexOf(id) > orden.indexOf(curso);
+  if (curso && curso !== id && !antesDeEmpezar) return { error: 'Solo se puede cambiar la temporada en curso. Recarga el portal.' };
   const libro = SpreadsheetApp.openById(hojaDe(id));
-  const sh = libro.getSheetByName(nombre);
+  let sh = libro.getSheetByName(nombre);
+  if (!sh && deLaEtapa) { sh = libro.insertSheet(nombre); sh.appendRow(columnas); }
   if (!sh) return { error: `La hoja no tiene la pestaña ${nombre}` };
   const valores = sh.getDataRange().getDisplayValues();
   const head = (valores[0] || []).map(h => String(h).trim());
@@ -796,6 +818,135 @@ function quitarFecha(body) {
     if (!v || String(v.id) !== String(body.id)) return { ok: false, error: 'Esa fecha ha cambiado en la hoja. Vuelve a cargar la lista.' };
     V.sh.deleteRow(v.fila);
     return { ok: true, mensaje: 'Fecha quitada.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ── En llamas: la hoja, la convocatoria y los ajustes de la etapa ───────────────────────── */
+// Dos pestañas suyas, que también se pueden editar a mano en el Excel. La web las lee (js/llamas.js)
+const COLUMNAS_CONVOCATORIA = ['fecha', 'jugadores'];
+const COLUMNAS_AJUSTES_ETAPA = ['clave', 'valor', 'que_es'];
+// clave: [con qué empieza, qué es]
+const AJUSTES_ETAPA = {
+  frase: ['Seguimos buscando pista. Se aceptan milagros.', 'La frase pequeña de Inicio. Vacía, no sale'],
+  dias_arde: ['10', 'Arde si el partido más cercano, jugado o por jugar, está a estos días o menos'],
+  dias_apaga: ['30', 'Se apaga hasta estos días; con más, quedan brasas'],
+  ver_clasificacion: ['no', 'Pestaña Clasificación: si o no'],
+  ver_goleadores: ['no', 'Pestaña Goleadores: si o no'],
+  ver_asistentes: ['no', 'Pestaña Asistentes: si o no'],
+  ver_mvp: ['no', 'Pestaña MVP: si o no'],
+};
+// La carta de cada uno (assets/jugadores/llamas/), por su nombre o su alias en la hoja. «vicu» no es
+// Víctor: solo vale para quien se llame Vicu
+const CARTAS_LLAMAS = {
+  alberto: 'Alberto', carlos: 'Carlos', david: 'David', delamano: 'De la Mano', enzo: 'Enzo', fernando: 'Fernando', gonzalo: 'Gonzalo',
+  javi: 'Javi', junquera: 'Junquera', luis: 'Luis', marcos: 'Marcos', mateo: 'Mateo', nacho: 'Nacho', nico: 'Nico', pablin: 'Pablín',
+  pelayo: 'Pelayo', puebla: 'Puebla', vicu: 'Vicu',
+};
+
+// jugadores: los de la hoja copiada. Los mismos, con sus nombres y alias tal cual, su carta, la
+// media a 0 y sin posición; y los que falten de los que tienen carta
+function prepararHojaLlamas(libro, jugadores) {
+  const sh = libro.getSheetByName('Jugadores');
+  const head = sh.getDataRange().getDisplayValues()[0].map(h => String(h).trim());
+  const ruta = archivo => (archivo ? `assets/jugadores/llamas/${archivo}.webp` : '');
+  const suya = p => {
+    const suyos = [p.nombre, ...listaNombres(p.alias)].map(claveNombre);
+    return Object.keys(CARTAS_LLAMAS).find(a => suyos.includes(claveNombre(CARTAS_LLAMAS[a]))) || '';
+  };
+  const filas = jugadores.filter(p => p.nombre).map(p => ({ ...p, rating: 0, pos: '', carta_url: ruta(suya(p)) }));
+  const puestas = new Set(filas.map(p => p.carta_url));
+  Object.keys(CARTAS_LLAMAS).filter(a => !puestas.has(ruta(a)))
+    .forEach(a => filas.push({ nombre: CARTAS_LLAMAS[a], rating: 0, pos: '', carta_url: ruta(a) }));
+  filas.forEach(p => sh.appendRow(head.map(h => p[h] ?? '')));
+  libro.insertSheet('Convocatorias').appendRow(COLUMNAS_CONVOCATORIA);
+  const ajustes = libro.insertSheet('Ajustes');
+  ajustes.appendRow(COLUMNAS_AJUSTES_ETAPA);
+  Object.keys(AJUSTES_ETAPA).forEach(k => ajustes.appendRow([k, ...AJUSTES_ETAPA[k]]));
+}
+
+// Lo que necesita el portal: los jugadores, los próximos partidos del calendario con su convocatoria
+// (null si aún no se ha guardado) y los síes de la votación de ese día, y los ajustes
+function etapaAdmin(body) {
+  const id = body.temporada;
+  if (!hojaDe(id) || !temaDe(id)) return { ok: false, error: 'Esa etapa aún no tiene hoja' };
+  const libro = SpreadsheetApp.openById(hojaDe(id));
+  const filas = (l, n) => { const sh = l.getSheetByName(n); return sh ? filasDe(sh) : []; };
+  const jugadores = filas(libro, 'Jugadores').filter(p => p.nombre);
+  const login = resolvedorDeLogin(jugadores);
+  // Del nombre de su cuenta (el de los votos) al de la hoja
+  const deHoja = n => {
+    const j = jugadores.find(p => [p.nombre, ...listaNombres(p.alias)].some(a => claveNombre(a) === claveNombre(n)))
+      || (login(n) && jugadores.find(p => login(p.nombre) === login(n)));
+    return j ? j.nombre : n;
+  };
+  // Los votos, en la hoja de la etapa o en la de la temporada anterior (la del 27 de diciembre está en la 24/26)
+  const orden = ordenTemporadas();
+  const anterior = orden[orden.indexOf(id) - 1];
+  const votaciones = [libro, ...(anterior && hojaDe(anterior) ? [SpreadsheetApp.openById(hojaDe(anterior))] : [])]
+    .flatMap(l => filas(l, 'Votaciones')).map(v => ({ ...v, fecha: normalizarFecha(v.fecha) }));
+  const convocatorias = filas(libro, 'Convocatorias').map(c => ({ fecha: normalizarFecha(c.fecha), jugadores: listaNombres(c.jugadores) }));
+  const eventos = leerCalendario(new Date());
+  const partidos = (eventos || []).map(e => {
+    const fecha = Utilities.formatDate(e.inicio, ZONA, 'yyyy-MM-dd');
+    const voto = votaciones.find(v => v.fecha === fecha);
+    const c = convocatorias.find(x => x.fecha === fecha);
+    return { fecha, hora: e.todoElDia ? '' : Utilities.formatDate(e.inicio, ZONA, "yyyy-MM-dd'T'HH:mm").slice(11), titulo: e.titulo || 'Partido', lugar: e.lugar || '',
+      guardada: c ? c.jugadores.map(deHoja) : null, si: voto ? [...new Set(listaNombres(voto.jugadores_si).map(deHoja))] : [] };
+  }).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const escrito = Object.fromEntries(filas(libro, 'Ajustes').map(f => [f.clave, f.valor]));
+  return {
+    ok: true, calendario: !!eventos, partidos,
+    jugadores: jugadores.map(p => ({ nombre: p.nombre, cuenta: login(p.nombre) || '' })),
+    ajustes: Object.fromEntries(Object.keys(AJUSTES_ETAPA).map(k => [k, escrito[k] ?? (k === 'frase' ? '' : AJUSTES_ETAPA[k][0])])),
+  };
+}
+
+function guardarConvocatoria(body) {
+  const fecha = fechaExacta(body.fecha);
+  if (!fecha) return { ok: false, error: 'Falta la fecha del partido' };
+  if (!Array.isArray(body.jugadores) || body.jugadores.length > 60) return { ok: false, error: 'La lista de jugadores no vale' };
+  const jugadores = [...new Set(body.jugadores.map(nombreLimpio).filter(Boolean))];
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const C = hojaDelPortal(body, 'Convocatorias', COLUMNAS_CONVOCATORIA, true);
+    if (C.error) return { ok: false, error: C.error };
+    const ya = C.filas.find(f => normalizarFecha(f.fecha) === fecha);
+    escribirFila(C.sh, C.head, ya ? ya.fila : C.sh.getLastRow() + 1, { fecha, jugadores: jugadores.join(', ') });
+    return { ok: true, mensaje: `Convocatoria guardada: van ${jugadores.length}.` };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// body.ajustes: { clave: valor }, solo los que cambian
+function guardarAjustesEtapa(body) {
+  const nuevos = {};
+  for (const [k, v] of Object.entries(body.ajustes || {})) {
+    if (!Object.prototype.hasOwnProperty.call(AJUSTES_ETAPA, k)) return { ok: false, error: 'Ese ajuste no existe' };
+    if (k === 'frase') nuevos[k] = textoLimpio(v, 120);
+    else if (k.startsWith('dias_')) {
+      const n = enteroEntre(v, 1, 365);
+      if (n === null) return { ok: false, error: 'Los días tienen que ser un número entre 1 y 365' };
+      nuevos[k] = String(n);
+    } else nuevos[k] = v === true || v === 'si' ? 'si' : 'no';
+  }
+  if (!Object.keys(nuevos).length) return { ok: false, error: 'No hay nada que guardar' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const A = hojaDelPortal(body, 'Ajustes', COLUMNAS_AJUSTES_ETAPA.slice(0, 2), true);
+    if (A.error) return { ok: false, error: A.error };
+    const queda = k => Number(nuevos[k] ?? (A.filas.find(f => f.clave === k) || {}).valor) || Number(AJUSTES_ETAPA[k][0]);
+    if (queda('dias_apaga') < queda('dias_arde')) return { ok: false, error: 'Los días de «se apaga» no pueden ser menos que los de «arde»' };
+    let ultima = A.sh.getLastRow();
+    for (const [clave, valor] of Object.entries(nuevos)) {
+      const ya = A.filas.find(f => f.clave === clave);
+      escribirFila(A.sh, A.head, ya ? ya.fila : ++ultima, ya ? { valor } : { clave, valor, que_es: AJUSTES_ETAPA[clave][1] });
+    }
+    return { ok: true, mensaje: 'Guardado. Ya se ve en la app.' };
   } finally {
     lock.releaseLock();
   }

@@ -3,6 +3,7 @@
    La hoja de la temporada en curso sigue siendo la fuente de la verdad: aquí solo se prepara
    lo que se escribe, y lo escribe el Apps Script (votos.gs: partidosAdmin, guardarPartido,
    borrarPartido, proponerFecha, quitarFecha), que comprueba que eres el admin y el formato.
+   · Convocatoria (En llamas, pestaña Convocatorias): quién va al próximo partido del calendario.
    · Fechas propuestas (pestaña Votaciones): con su recuento; proponer una y quitarla.
    · Registrar partido (pestaña Jornadas): Verdes contra Negros con las fotos de las cuentas,
      goles y asistencias con + y −, el resultado sale de los goles (o a mano), imagen a
@@ -34,7 +35,7 @@ const avatarDe = nombre => {
 /* ── El borrador ─────────────────────────────────────────────────────────── */
 const equipoVacio = () => ({ nombre: '', capitan: '', jugadores: [] });
 function borradorNuevo() {
-  return { fila: null, antes: null, amistoso: false, numero: datosPartidos?.siguienteNumero ?? '', fecha: hoyTexto(),
+  return { fila: null, antes: null, amistoso: !!temaEnCurso(), numero: datosPartidos?.siguienteNumero ?? '', fecha: hoyTexto(),
     manual: false, goles_local: 0, goles_visitante: 0, mensaje: '', video_url: '', imagen_url: '',
     activo: 'local', invitados: [], local: equipoVacio(), visitante: equipoVacio() };
 }
@@ -99,7 +100,9 @@ function borradorDeFila(j) {
 
 /* ── Las tarjetas ────────────────────────────────────────────────────────── */
 function htmlPartidos() {
-  return tarjeta('Fechas propuestas', `${nota('Las de la pestaña Votaciones: salen como tarjeta en la app para que cada uno diga si puede ir.')}
+  return (etapaConTema() ? tarjeta('Convocatoria del próximo partido', `${nota('Quién va: sale en la app al tocar el partido. La primera vez vienen marcados los que votaron que sí a esa fecha. No se guarda hasta que pulses Guardar.')}
+      <div data-pp-convocatoria>Mirando…</div>${salida('convocatoria')}`) : '')
+    + tarjeta('Fechas propuestas', `${nota('Las de la pestaña Votaciones: salen como tarjeta en la app para que cada uno diga si puede ir.')}
       <div data-pp-fechas>Mirando…</div>
       <h3 class="pp-h3">Proponer fecha</h3>
       <form class="pp-proponer" data-pp-proponer>
@@ -113,6 +116,74 @@ function htmlPartidos() {
       ${salida('fechas')}`)
     + tarjeta('<span data-pp-titulo>Registrar partido</span>', '<div data-pp-form></div>', ' data-pp-tarjeta-form')
     + tarjeta('Partidos registrados', `${nota('Los de la pestaña Jornadas, del más nuevo al más viejo.')}<div data-pp-lista>Mirando…</div>${salida('lista')}`);
+}
+
+/* ── La convocatoria (En llamas) ─────────────────────────────────────────── */
+let convocatoria = null;   // { partidos, jugadores, fecha, van: Set }: lo del servidor y lo marcado
+const marcadosDe = p => new Set(p.guardada ?? p.si);
+async function cargarConvocatoria() {
+  const caja = document.querySelector('[data-pp-convocatoria]');
+  if (!caja) return;
+  try {
+    const r = await scriptEtapa({ action: 'etapaAdmin' });
+    const p = r.partidos[0];
+    convocatoria = { ...r, fecha: p?.fecha ?? null, van: p ? marcadosDe(p) : new Set() };
+    pintarConvocatoria();
+  } catch (e) {
+    caja.textContent = e.message;
+  }
+}
+function pintarConvocatoria() {
+  const caja = document.querySelector('[data-pp-convocatoria]');
+  if (!caja || !convocatoria) return;
+  const { partidos, jugadores, fecha, van, calendario } = convocatoria;
+  if (!partidos.length) { caja.innerHTML = `<p>${calendario ? 'No hay ningún partido por jugar en el calendario.' : 'No se ha podido leer el calendario.'}</p>`; return; }
+  const p = partidos.find(x => x.fecha === fecha);
+  // Los de la hoja y, si alguien se ha escrito a mano en el Excel, también
+  const deFuera = [...marcadosDe(p)].filter(n => !jugadores.some(j => j.nombre === n));
+  const todos = [...jugadores, ...deFuera.map(nombre => ({ nombre, cuenta: '' }))];
+  const texto = x => `${fechaCorta(x.fecha)} · ${[x.titulo, x.hora, x.lugar].filter(Boolean).join(' · ')}`;
+  caja.innerHTML = `${partidos.length > 1
+    ? `<label class="pp-convocatoria__partido">Partido <select data-pp-conv-partido>${partidos.map(x => `<option value="${x.fecha}"${x.fecha === fecha ? ' selected' : ''}>${escaparApp(texto(x))}</option>`).join('')}</select></label>`
+    : `<p><b>${escaparApp(texto(p))}</b></p>`}
+    <p>Van <b>${van.size}</b>${p.guardada ? '' : ' · sin guardar todavía'}</p>
+    <div class="pp-convocatoria">${todos.map(j => `<button class="pp-chip pp-chip--marca" type="button" data-pp-convocar="${escaparApp(j.nombre)}" aria-pressed="${van.has(j.nombre)}">${avatarDe(j.cuenta || j.nombre)}${escaparApp(j.nombre)}</button>`).join('')}</div>
+    <button class="pa-boton pa-boton--principal" type="button" data-pp-conv-guardar>Guardar convocatoria</button>`;
+}
+async function guardarConvocatoria() {
+  const s = salidaDe('convocatoria'), { fecha, van, jugadores, partidos } = convocatoria;
+  const orden = n => { const i = jugadores.findIndex(j => j.nombre === n); return i < 0 ? jugadores.length : i; };
+  const lista = [...van].sort((a, b) => orden(a) - orden(b));
+  s.textContent = 'Guardando…';
+  try {
+    const r = await scriptEtapa({ action: 'guardarConvocatoria', fecha, jugadores: lista });
+    partidos.find(p => p.fecha === fecha).guardada = lista;
+    pintarConvocatoria();
+    s.textContent = r.mensaje;
+  } catch (e) {
+    s.textContent = e.message;
+  }
+}
+function initConvocatoria() {
+  document.addEventListener('click', e => {
+    const chip = e.target.closest('[data-pp-convocar]');
+    if (chip) {
+      const n = chip.dataset.ppConvocar;
+      if (!convocatoria.van.delete(n)) convocatoria.van.add(n);
+      salidaDe('convocatoria').textContent = '';
+      pintarConvocatoria();
+      document.querySelector(`[data-pp-convocar="${CSS.escape(n)}"]`)?.focus();
+      return;
+    }
+    if (e.target.closest('[data-pp-conv-guardar]')) guardarConvocatoria();
+  });
+  document.addEventListener('change', e => {
+    if (!e.target.matches('[data-pp-conv-partido]')) return;
+    convocatoria.fecha = e.target.value;
+    convocatoria.van = marcadosDe(convocatoria.partidos.find(p => p.fecha === e.target.value));
+    salidaDe('convocatoria').textContent = '';
+    pintarConvocatoria();
+  });
 }
 
 // Subir a Cloudinary o pegar el enlace. para: 'fecha' | 'partido'
@@ -504,7 +575,7 @@ function initArrastrar() {
 
 const SECCION_PARTIDOS = {
   html: () => { borrador = borrador || leerBorrador() || borradorNuevo(); return htmlPartidos(); },
-  despues: () => { pintarFormulario(); cargarPartidos(); },
+  despues: () => { pintarFormulario(); cargarPartidos(); cargarConvocatoria(); },
 };
 
 function initPartidos() {
@@ -514,4 +585,5 @@ function initPartidos() {
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-pp-invitado]')) { e.preventDefault(); anadirInvitado(); } });
   document.addEventListener('submit', e => { if (e.target.matches('[data-pp-proponer]')) { e.preventDefault(); proponer(e.target); } });
   initArrastrar();
+  initConvocatoria();
 }

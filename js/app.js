@@ -8,6 +8,8 @@ let STATE = {
   activeTab:        'inicio',
   proximosPartidos: [],
   votaciones:       [],
+  convocatorias:    [], // solo en las etapas con tema (js/llamas.js): [{ fecha, jugadores }]
+  ajustesEtapa:     [], // ídem: las filas clave y valor de su pestaña Ajustes
   mvps:             null, // filas de la hoja MVPs; null: aún no se han podido leer
   season:           temporadaEnCursoId,
   alias:            {}, // nombre normalizado (propio o alias) → nombre canónico
@@ -25,6 +27,7 @@ function guardarDatos() {
     localStorage.setItem(claveDatos(), JSON.stringify({
       t: Date.now(), jugadores: STATE.jugadoresBase, jornadas: STATE.jornadas,
       proximos: STATE.proximosPartidos, votaciones: STATE.votaciones, mvps: STATE.mvps,
+      convocatorias: STATE.convocatorias, ajustesEtapa: STATE.ajustesEtapa,
     }));
   } catch { /* sin espacio o sin almacenamiento: la próxima vez, por la red */ }
 }
@@ -37,24 +40,33 @@ function restaurarDatos() {
     STATE.alias = construirAlias(STATE.jugadoresBase);
     STATE.mvps = d.mvps ?? null;
     STATE.jugadores = calcularStats(STATE.jugadoresBase, STATE.jornadas);
-    STATE.proximosPartidos = d.proximos ?? [];
-    STATE.votaciones = d.votaciones ?? [];
+    // Lo guardado puede ser de cuando estaba en curso: en el archivo no hay nada próximo ni que votar
+    const t = temporadaPorId(STATE.season);
+    STATE.proximosPartidos = conCalendario(t) ? d.proximos ?? [] : [];
+    STATE.votaciones = modoTemporada(t) === 'archivo' ? [] : d.votaciones ?? [];
+    STATE.convocatorias = d.convocatorias ?? [];
+    STATE.ajustesEtapa = d.ajustesEtapa ?? [];
     return true;
   } catch { return false; }
 }
 
+const DIAS_ATRAS_CALENDARIO = 45;
 async function loadData() {
   const temporada = STATE.season;
-  const archivo = modoTemporada(temporadaPorId(temporada)) === 'archivo';
+  const t = temporadaPorId(temporada);
+  const archivo = modoTemporada(t) === 'archivo';
   mvpLeyendo++;
   // Todo desde Sheets en paralelo — cero archivos locales de datos.
-  // El archivo no tiene Inicio ni Partidos: ni próximos partidos ni votaciones
-  const [jugadores, jornadas, proximos, votaciones, mvps] = await Promise.all([
+  // El archivo no tiene Partidos ni nada que votar. Los próximos, solo en la etapa en curso; con
+  // tema, también los últimos días: un partido recién jugado sigue ahí aunque falte su resultado
+  const [jugadores, jornadas, proximos, votaciones, mvps, convocatorias, ajustesEtapa] = await Promise.all([
     fetchJugadores(),
     fetchJornadas(),
-    archivo ? [] : fetchProximosPartidos(5),
+    !conCalendario(t) ? [] : t.tema ? fetchProximosPartidos(20, DIAS_ATRAS_CALENDARIO) : fetchProximosPartidos(5),
     archivo ? [] : fetchVotaciones(),
     leerMVPs(),
+    t.tema ? fetchConvocatorias() : [],
+    t.tema ? fetchAjustesEtapa() : [],
   ]);
   // Se ha cambiado de temporada mientras tanto: esto era de la otra
   if (temporada !== STATE.season) return;
@@ -68,6 +80,8 @@ async function loadData() {
   if (mvps) STATE.mvps = mvps;
   STATE.jugadores = calcularStats(STATE.jugadoresBase, STATE.jornadas);
   if (proximos)  STATE.proximosPartidos = proximos;
+  if (convocatorias) STATE.convocatorias = convocatorias;
+  if (ajustesEtapa) STATE.ajustesEtapa = ajustesEtapa;
   // No pisar un voto optimista que el Apps Script quizá aún no ha escrito
   if (votaciones && Date.now() - ultimoVotoEnviado > VOTO_PENDIENTE_MS) STATE.votaciones = votaciones;
   if (jugadores && jornadas) { STATE.ultimaCarga = Date.now(); guardarDatos(); }
@@ -105,7 +119,7 @@ function recargarDatos() {
 }
 
 function recargarSiCaducado() {
-  if (TABS_CON_CADUCIDAD.includes(STATE.activeTab)
+  if ((TABS_CON_CADUCIDAD.includes(STATE.activeTab) || temaVisto())
       && Date.now() - STATE.ultimaCarga > DATOS_CADUCAN_MS) recargarDatos();
 }
 
@@ -236,8 +250,12 @@ function initHero() {
   if (!el) return;
   // Un arrastre en «Pendientes» no se corta: lo nuevo se pinta con el siguiente refresco
   if (el.querySelector('.voto-card.is-dragging')) return;
-  el.innerHTML = renderHeroSection(STATE.jornadas);
-  pintarBannerAgujero();
+  aplicarTema();
+  if (temaVisto()) pintarHeroLlamas(el);
+  else {
+    el.innerHTML = renderHeroSection(STATE.jornadas);
+    pintarBannerAgujero();
+  }
   pintarAvisoApp();
   pendientesPila = pendientesMvp = null;
   actualizarPendientes();
@@ -369,7 +387,7 @@ function initPullToRefresh() {
       && enLoAlto()                               // ya en lo alto de la página
       && !document.body.classList.contains('archivo')
       && !document.querySelector('.modal.open')
-      && !e.target.closest('.slr, .agujero-capa');   // ni el modo Rush ni el agujero recargan la app
+      && !e.target.closest('.slr, .agujero-capa, .lt, dialog');   // ni el modo Rush ni el agujero recargan la app
     if (!activo) return;
     x0 = e.touches[0].clientX;
     y0 = e.touches[0].clientY;
@@ -429,7 +447,7 @@ function renderTabIfNeeded(name) {
       panel.innerHTML = renderResumen(STATE.jugadores, STATE.jornadas);
       break;
     case 'clasificacion':
-      panel.innerHTML = tarjetaWrappedArchivo() + renderClasificacion(STATE.jugadores);
+      panel.innerHTML = renderClasificacion(STATE.jugadores);
       break;
     case 'goleadores':
       panel.innerHTML = renderGoleadores(STATE.jugadores);
@@ -534,6 +552,7 @@ function startCountdown(fechaIso) {
 function openModalPartido(jornadaKey, fecha) {
   const j = STATE.jornadas.find(x => x.fecha === fecha && !!x.amistoso === (jornadaKey === 'ami'));
   if (!j) return;
+  if (temaVisto()) { abrirFichaPartido(j); return; }
   const box = document.getElementById('modalBox');
   box.innerHTML = buildModalPartido(j);
   ajustarImagenes(box);
@@ -658,6 +677,7 @@ function switchSeason(id, { tab, elegida = true } = {}) {
   document.body.classList.toggle('archivo', !!t.imagenes);
   archivo.hidden = !t.imagenes;
   if (t.imagenes) {
+    aplicarTema();
     archivo.innerHTML = `
       <div class="sh">
         <span class="sh__title">${t.etiqueta.toUpperCase()}</span>
@@ -680,7 +700,7 @@ function switchSeason(id, { tab, elegida = true } = {}) {
   // Con lo guardado de esta temporada, o vacía hasta que llegue lo fresco
   STATE.ultimaCarga = 0;
   if (!restaurarDatos()) {
-    Object.assign(STATE, { jugadoresBase: [], jornadas: [], jugadores: [], proximosPartidos: [], votaciones: [], mvps: null, alias: {} });
+    Object.assign(STATE, { jugadoresBase: [], jornadas: [], jugadores: [], proximosPartidos: [], votaciones: [], convocatorias: [], ajustesEtapa: [], mvps: null, alias: {} });
   }
   document.querySelectorAll('.pagina').forEach(p => { p.scrollTop = 0; });
   document.querySelectorAll('.tab-panel').forEach(p => { p.dataset.rendered = ''; p.innerHTML = ''; });
@@ -712,11 +732,14 @@ function fijarTemporadaEnCurso(id) {
   if (!id) return;
   const cambia = id !== temporadaEnCursoId;
   guardarTemporadaEnCurso(id);
-  if (!cambia) return;
+  if (!cambia) { quizaEntradaLlamas(); return; }
   if (!temporadaElegida) switchSeason(id, { elegida: false });
   else { aplicarOrdenTabs(); revisarTemporadaVista(); rerenderPanel('mvp'); }
   pintarSelector();
   rushMostrarPestana(rushAccesoGuardado() === true);
+  // El agujero no sale solo con En llamas en curso: si lo ha abierto la app antes de saberlo, fuera
+  if (temaEnCurso() && agujeroPedido && agujeroSinPedirlo) salirDelAgujero();
+  quizaEntradaLlamas();
 }
 
 // La portada de Rush, esté en la temporada que esté (un enlace, volver tras una actualización…)
@@ -739,10 +762,11 @@ async function init() {
   initCuentas();
   // La lista de cuentas de Supabase, sin esperarla: el login ya funciona con la guardada
   // La lista nueva trae también los permisos: el botón «Portal de admin» del perfil, al día
-  pedirCuentas().then(lista => { if (lista) { renderSessionButton(getSessionPlayer()); pintarPerfilAdmin(); } });
+  pedirCuentas().then(lista => { if (lista) { renderSessionButton(getSessionPlayer()); pintarPerfilAdmin(); pintarSelector(); } });
   initPaginas();
   initPullToRefresh();
   initBloquesInicio();
+  initLlamas();
   bindVotacion(document.getElementById('hero-section'));   // las cartas de «Pendientes»
 
   // Lo guardado de la última vez se pinta ya y lo fresco de Sheets llega detrás. Sin nada
@@ -761,9 +785,11 @@ async function init() {
   pintarSelector();
   STATE.activeTab = tabPorDefecto();
   const guardados = restaurarDatos();
+  aplicarTema();
   aplicarOrdenTabs();
   // Con la votación del agujero abierta, es lo primero que se ve: antes de esperar a los datos
   initAgujero();
+  quizaEntradaLlamas();   // la primera vez que se abre con En llamas en curso
   // «sl:cargada»: la Shits League ya tiene sus datos frescos. Entonces (y no antes) se registra
   // el service worker (version.js), que descarga la app en segundo plano
   const cargada = () => document.dispatchEvent(new Event('sl:cargada'));
@@ -783,7 +809,7 @@ async function init() {
     document.addEventListener('sl:cargada', () => rushVerificarAcceso(), { once: true });
   }
 
-  enCursoFresca.then(fijarTemporadaEnCurso);
+  enCursoSabida = enCursoFresca.then(fijarTemporadaEnCurso);
   initHero();
   aplicarOrdenTabs();
   marcarTab(STATE.activeTab);

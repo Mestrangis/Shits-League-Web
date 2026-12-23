@@ -24,7 +24,7 @@ test('la genera el despliegue (no está en el repo) y la pide la app sin caché'
   assert.ok(!existsSync(join(RAIZ, 'precarga.js')), 'ya no hay precarga.js');
   assert.match(leer('js/version.js'), /cache: 'no-store'/);
   assert.match(leer('js/version.js'), /\?t=\$\{Date\.now\(\)\}/);
-  assert.deepEqual(Object.keys(V).sort(), ['app', 'audio', 'commit', 'fecha', 'rush', 'version', 'wrapped']);
+  assert.deepEqual(Object.keys(V).sort(), ['app', 'audio', 'commit', 'fecha', 'llamas', 'rush', 'version', 'wrapped']);
   assert.equal(V.commit, 'abc1234');
   assert.equal(V.fecha, '2026-10-29T10:00:00Z');
 });
@@ -58,8 +58,8 @@ test('cada archivo con su huella (resumen del contenido con LF y bytes)', () => 
     assert.equal(bytes, b.length, r);
   }
   assert.match(V.version, /^[0-9a-f]{12}$/);
-  // La versión es la del contenido de las cuatro partes
-  assert.equal(V.version, h12(JSON.stringify([V.app, V.rush, V.audio, V.wrapped])));
+  // La versión es la del contenido de las cinco partes
+  assert.equal(V.version, h12(JSON.stringify([V.app, V.rush, V.audio, V.wrapped, V.llamas])));
 });
 
 test('dos partes: la Shits League normal (con la app) y Rush (al pulsar JUGAR), sin repetir nada', () => {
@@ -77,7 +77,7 @@ test('dos partes: la Shits League normal (con la app) y Rush (al pulsar JUGAR), 
 });
 
 test('sonidos: todos los de audio/, con su huella, fuera de las dos partes', () => {
-  const enDisco = ['partido', 'alarma'].flatMap(d => readdirSync(join(RAIZ, `audio/${d}`)).filter(f => /\.mp3$/.test(f)).map(f => `audio/${d}/${f}`)).sort();
+  const enDisco = ['partido', 'alarma', 'llamas'].flatMap(d => readdirSync(join(RAIZ, `audio/${d}`)).filter(f => /\.mp3$/.test(f)).map(f => `audio/${d}/${f}`)).sort();
   assert.deepEqual(Object.keys(V.audio), enDisco);
   for (const [r, [h, bytes]] of Object.entries(V.audio)) {
     const b = readFileSync(join(RAIZ, r));
@@ -85,6 +85,16 @@ test('sonidos: todos los de audio/, con su huella, fuera de las dos partes', () 
     assert.equal(h, h12(b), r);
   }
   for (const r of rutas) assert.ok(!r.startsWith('audio/'), r);
+});
+
+test('En llamas: sus vídeos y sus cartas, aparte (no se instalan con la app)', () => {
+  for (const r of ['video/llamas/aviva.mp4', 'video/llamas/med-arde.jpg', 'assets/jugadores/llamas/vicu.webp', 'assets/jugadores/llamas/carta-vacia.png']) assert.ok(V.llamas[r], r);
+  for (const r of rutas) assert.ok(!V.llamas[r], r);
+  assert.ok(V.app['js/llamas.js'] && V.app['js/llamas-transicion.js'] && V.app['css/llamas.css'], 'el código sí va con la app');
+  // Las 18 cartas del Apps Script existen
+  const cartas = [...leer('apps-script/votos.gs').match(/const CARTAS_LLAMAS = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): '/g)].map(m => m[1]);
+  assert.equal(cartas.length, 18);
+  for (const c of cartas) assert.ok(V.llamas[`assets/jugadores/llamas/${c}.webp`], c);
 });
 
 /* ── Cambio de versión ──────────────────────────────────────────────────── */

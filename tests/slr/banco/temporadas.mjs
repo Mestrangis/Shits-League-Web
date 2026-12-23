@@ -271,8 +271,8 @@ try {
 
       await elegir(page, '24-26');
       await listo(page);
-      check(await activa(page) === 'clasificacion', 'el archivo abre en Clasificación');
-      check(await nav(page) === 'clasificacion,resumen,goleadores,asistentes,plantilla,mvp', 'solo el historial', await nav(page));
+      check(await activa(page) === 'inicio', 'el archivo abre en Inicio');
+      check(await nav(page) === 'inicio,resumen,clasificacion,goleadores,asistentes,mvp,plantilla', 'todo el historial, sin Partidos', await nav(page));
       check((await texto(page, '#panel-clasificacion')).includes('TEMPORADA 24/26'), 'con su título');
       check(await page.evaluate(() => { const t = document.querySelector('#tabs').getBoundingClientRect(); return t.top < 80; }), 'sin cabecera: la barra arriba');
       await foto(`4-archivo-${quien.length}`);
@@ -288,10 +288,10 @@ try {
       // Deslizar sigue el orden de esta temporada
       await irTab(page, 'clasificacion');
       await deslizar(-ancho * 0.6, 500);
-      check(await activa(page) === 'resumen', 'deslizar sigue su orden: de Clasificación a Resumen');
+      check(await activa(page) === 'goleadores', 'deslizar sigue su orden: de Clasificación a Goleadores');
       await deslizar(ancho * 0.6, 500);
       await deslizar(ancho * 0.6, 500);
-      check(await activa(page) === 'clasificacion', 'y antes de Clasificación no hay nada');
+      check(await activa(page) === 'resumen', 'y antes de Clasificación, Resumen');
       await elegir(page, '26-27');
       await listo(page);
       check(await activa(page) === 'inicio' && (await texto(page, '.last-match__team-name')).startsWith('Markis'), 'de vuelta en la 26/27, en Inicio');

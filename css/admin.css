@@ -93,7 +93,7 @@ body { margin: 0; background: var(--pa-fondo); color: var(--pa-texto); font: 15p
 
 .pa-form { display: grid; gap: 10px; max-width: 520px; }
 .pa-form label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
-.pa-form input[type="text"], .pa-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--pa-borde); border-radius: 8px; font: inherit; font-weight: 400; }
+.pa-form input[type="text"], .pa-form input[type="number"], .pa-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--pa-borde); border-radius: 8px; font: inherit; font-weight: 400; }
 .pa-radios { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .pa-radios legend { margin-bottom: 4px; font-weight: 600; font-size: 14px; }
 .pa-radios label { display: flex; align-items: center; gap: 6px; font-weight: 400; }
@@ -158,6 +158,10 @@ body { margin: 0; background: var(--pa-fondo); color: var(--pa-texto); font: 15p
 .pp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border: 1px solid var(--pa-borde); border-radius: 999px; background: var(--pa-papel); font: inherit; font-size: 14px; font-weight: 600; cursor: grab; }
 .pp-chip:hover { border-color: var(--pa-acento); }
 .pp-chip .avatar { width: 30px; height: 30px; font-size: 13px; }
+.pp-convocatoria { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.pp-convocatoria__partido { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 600; font-size: 14px; }
+.pp-chip--marca { cursor: pointer; opacity: .55; }
+.pp-chip--marca[aria-pressed="true"] { opacity: 1; border-color: var(--pa-acento); background: var(--pa-acento); color: #fff; }
 .pp-invitado { display: flex; gap: 8px; margin: 8px 0 12px; }
 .pp-invitado input { flex: 0 1 220px; }
 

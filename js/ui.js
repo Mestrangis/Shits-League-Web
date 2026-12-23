@@ -82,7 +82,8 @@ function rowClass(i) {
 ═══════════════════════════════════════════════ */
 function renderHeroSection(jornadas) {
   const ligas      = jornadas.filter(j => !j.amistoso);
-  const lastMatch  = [...ligas].sort((a,b) => b.fecha.localeCompare(a.fecha))[0] || jornadas[0];
+  const ultimo     = lista => [...lista].sort((a,b) => b.fecha.localeCompare(a.fecha))[0];
+  const lastMatch  = ultimo(ligas) || ultimo(jornadas);   // sin partidos de liga, el amistoso más reciente
 
   return `
     <div class="banner-agujero" id="bannerAgujero" hidden></div>
@@ -181,6 +182,8 @@ function renderResumen(jugadores, jornadas) {
     </div>
   `;
 
+  if (temaVisto()) return renderResumenLlamas(ligas.length ? tiles : '');
+
   const ligasHtml = ligas.length
     ? ligas.map(j => resultRow(j)).join('')
     : `<div class="empty">${SIN_EMPEZAR}</div>`;
@@ -265,7 +268,7 @@ function renderClasificacion(jugadores) {
         <div class="ranking-row__nameline">
           <span class="ranking-row__name">${j.nombre}</span>
           <span class="ranking-row__flag">${j.bandera}</span>
-          <span class="ranking-row__pos">${j.pos}</span>
+          ${j.pos ? `<span class="ranking-row__pos">${j.pos}</span>` : ''}
           <span style="margin-left:auto;font-size:10px;color:#6E9D81;font-weight:600">${j.stats.pj} PJ · ${j.stats.victorias}V ${j.stats.empates}E ${j.stats.derrotas}D</span>
         </div>
         <div class="ranking-row__bar-bg">
@@ -316,7 +319,7 @@ function renderRankingTab(jugadores, campo, unit, titulo, subtitulo) {
         <div class="ranking-row__nameline">
           <span class="ranking-row__name">${j.nombre}</span>
           <span class="ranking-row__flag">${j.bandera}</span>
-          <span class="ranking-row__pos">${j.pos}</span>
+          ${j.pos ? `<span class="ranking-row__pos">${j.pos}</span>` : ''}
         </div>
         <div class="ranking-row__bar-bg">
           <div class="ranking-row__bar" style="width:${Math.round((j.stats[campo]/max)*100)}%"></div>
@@ -344,11 +347,11 @@ function renderRankingTab(jugadores, campo, unit, titulo, subtitulo) {
 ═══════════════════════════════════════════════ */
 // Carta vacía (mismo lienzo y márgenes que las cartas reales) que hace de
 // skeleton hasta que carga la real; si la real falla, se queda el skeleton.
-const CARTA_VACIA       = 'assets/jugadores/carta-vacia.png';
+const cartaVacia        = () => (temaVisto() ? 'assets/jugadores/llamas/carta-vacia.png' : 'assets/jugadores/carta-vacia.png');
 const SKELETONS_DEFAULT = 16; // si Sheets no devuelve jugadores
 
 function renderPlantilla(jugadores) {
-  const skeleton = `<img class="card-wrap__skeleton" src="${CARTA_VACIA}" alt="" aria-hidden="true" width="300" height="343">`;
+  const skeleton = `<img class="card-wrap__skeleton" src="${cartaVacia()}" alt="" aria-hidden="true" width="300" height="343">`;
 
   // Ya se sabe que no hay nadie (y no es que aún no haya llegado)
   if (!jugadores.length && STATE.ultimaCarga) return `
@@ -365,6 +368,8 @@ function renderPlantilla(jugadores) {
     : Array.from({ length: SKELETONS_DEFAULT }, () => `
       <div class="card-wrap card-wrap--cargando" aria-hidden="true">${skeleton}</div>
     `).join('');
+
+  if (temaVisto()) return `<h2 class="ll-h2">Plantilla</h2><div class="ll-cartas">${cards}</div>`;
 
   return `
     <div class="sh">
@@ -437,13 +442,13 @@ function buildGoleadoresAsistentes(j) {
 function buildModalJugador(j) {
   return `
     <div class="player-modal__img-wrap">
-      <img ${attrsImagen(j.img)} alt="${j.nombre}" onerror="this.style.opacity='.2'">
+      <img ${attrsImagen(j.img || cartaVacia())} alt="${j.nombre}" onerror="this.style.opacity='.2'">
     </div>
     <div class="player-modal__info">
       <div class="player-modal__name">${j.nombre}</div>
       <div class="player-modal__meta">
-        <span class="player-modal__pos">${j.pos}</span>
-        <span class="player-modal__rating">${j.media}</span>
+        ${j.pos ? `<span class="player-modal__pos">${j.pos}</span>` : ''}
+        <span class="player-modal__rating">${String(j.media).padStart(2, '0')}</span>
         <span>${j.bandera}</span>
       </div>
       <div class="player-modal__stats">

@@ -170,6 +170,7 @@ async function abrirAlarma(tipo) {
 async function lanzarAlarmas() {
   // Con un navegador automático (los bancos de pruebas), no: taparía todo lo que prueban
   if (navigator.webdriver || document.visibilityState !== 'visible') return;
+  await esperarEntradaLlamas();   // js/llamas.js: nunca encima de la entrada
   for (const tipo of situacionApp(estadoApp()).alarmas) {
     if (tipo === 'bloqueadas' && !tocaAvisoBloqueadas()) continue;
     const r = await abrirAlarma(tipo);
