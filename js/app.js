@@ -734,7 +734,7 @@ function fijarTemporadaEnCurso(id) {
   guardarTemporadaEnCurso(id);
   if (!cambia) { quizaEntradaLlamas(); return; }
   if (!temporadaElegida) switchSeason(id, { elegida: false });
-  else { aplicarOrdenTabs(); revisarTemporadaVista(); rerenderPanel('mvp'); }
+  else { aplicarOrdenTabs(); revisarTemporadaVista(); rerenderPanel('mvp'); rerenderPanel('inicio'); }
   pintarSelector();
   rushMostrarPestana(rushAccesoGuardado() === true);
   // El agujero no sale solo con En llamas en curso: si lo ha abierto la app antes de saberlo, fuera

@@ -7,36 +7,47 @@
 //   golpe:         en qué segundo del mp3 está el golpe (opcional: si no se pone, lo busca solo)
 //   alRevelar():   la sección tiene que estar ya pintada debajo: empieza a verse
 //   alAcabar():    se ha terminado; aquí se quita la capa y se apunta como vista
+//   agujero:       { raiz, control } de un agujero ya montado (opcional): se usa ese mismo, tal como está en la
+//                  pantalla, en vez de montar otro. Lo que quede suyo se destruye aquí
+//   preparado:     lo de prepararTransicion, si ya se ha cargado antes (opcional)
+//   espera:        cuánto se espera al sonido, en ms, si al empezar aún no ha llegado (0 si no se pone)
 // Devuelve { empezar(), destruir() }. Empieza sola al tocar la pantalla.
 const COLAPSO = 2100, SILENCIO = 520, REVELAR = 420, FIN = 2900;
+
+// El vídeo y el sonido, cargándose. Lo usa una sola transición; si al final no hay ninguna, soltar()
+export function prepararTransicion({ video, sonido }) {
+  const bum = document.createElement('video');
+  bum.className = 'lt-bum'; bum.muted = true; bum.playsInline = true; bum.preload = 'auto'; bum.src = video;
+  const p = { bum, ctx: null, pista: null, carga: Promise.resolve(),
+    soltar() { bum.removeAttribute('src'); bum.load(); if (p.ctx && p.ctx.state !== 'closed') p.ctx.close(); } };
+  const AC = sonido && (window.AudioContext || window.webkitAudioContext);
+  if (AC) {
+    p.ctx = new AC();
+    p.carga = fetch(sonido).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); })
+      .then(b => new Promise((si, no) => p.ctx.decodeAudioData(b, si, no)))
+      .then(b => { p.pista = b; }).catch(e => console.warn('[llamas] sin sonido:', e));
+  }
+  return p;
+}
 
 export function montarTransicion(capa, op) {
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   capa.className = 'lt';
-  capa.innerHTML = `<div class="lt-hueco"><div class="lt-ag"></div></div><i class="lt-punto"></i>
-    <video class="lt-bum" muted playsinline preload="auto"></video><i class="lt-luz"></i>`;
+  capa.innerHTML = `<div class="lt-hueco"><div class="lt-ag"></div></div><i class="lt-punto"></i><i class="lt-luz"></i>`;
   const negro = document.createElement('div');
   negro.className = 'lt-negro';
   capa.before(negro);
   const $ = q => capa.querySelector(q);
-  const hueco = $('.lt-hueco'), punto = $('.lt-punto'), bum = $('.lt-bum'), luz = $('.lt-luz');
-  bum.src = op.video;
-  let ag = op.montarAgujero($('.lt-ag'), { fase: 'agujero' });
+  const hueco = $('.lt-hueco'), punto = $('.lt-punto'), luz = $('.lt-luz');
+  const listo = op.preparado ?? prepararTransicion(op), { bum, ctx } = listo;
+  luz.before(bum);
+  if (op.agujero) $('.lt-ag').appendChild(op.agujero.raiz);
+  let ag = op.agujero ? op.agujero.control : op.montarAgujero($('.lt-ag'), { fase: 'agujero' });
   let en = false, vivo = true, relojes = [];
   const luego = (ms, f) => relojes.push(setTimeout(() => vivo && f(), ms));
 
   // ── sonido: un archivo de verdad (op.sonido). Su golpe cae justo en la explosión, tenga el silencio o la
   // subida que tenga delante: lo que va antes del golpe suena durante el colapso. Sin archivo, en silencio ──
-  let ctx = null, pista = null;
-  if (op.sonido) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) {
-      ctx = new AC();
-      fetch(op.sonido).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); })
-        .then(b => new Promise((si, no) => ctx.decodeAudioData(b, si, no)))
-        .then(b => { pista = b; }).catch(e => console.warn('[llamas] sin sonido:', e));
-    }
-  }
   // En qué segundo empieza el golpe: el tramo más fuerte del archivo y, desde ahí, hacia atrás hasta donde arranca
   function buscarGolpe(b) {
     const d = b.getChannelData(0), n = Math.round(b.sampleRate * .02), v = [];
@@ -48,7 +59,7 @@ export function montarTransicion(capa, op) {
   }
   function sonar() {   // con el toque: programa el archivo para que el golpe caiga en la explosión
     if (!ctx) return;
-    ctx.resume();
+    const { pista } = listo;
     if (!pista) return;
     const golpe = op.golpe ?? buscarGolpe(pista), falta = (COLAPSO + SILENCIO) / 1000 - golpe;
     const s = ctx.createBufferSource();
@@ -71,9 +82,14 @@ export function montarTransicion(capa, op) {
       luego(550, acabar);
       return;
     }
-    sonar();
+    ctx?.resume();   // con el toque, aunque el archivo aún no haya llegado
     // con este toque se desbloquea también el vídeo (iPhone), que espera parado en el principio
     bum.play().then(() => { if (!capa.classList.contains('es-bum')) { bum.pause(); bum.currentTime = 0; } }).catch(() => {});
+    if (ctx && !listo.pista && op.espera) Promise.race([listo.carga, new Promise(r => setTimeout(r, op.espera))]).then(() => { if (vivo) colapsar(); });
+    else colapsar();
+  }
+  function colapsar() {
+    sonar();
     capa.classList.add('es-colapso');
     ag.alejar(COLAPSO);
     punto.animate([
@@ -98,7 +114,7 @@ export function montarTransicion(capa, op) {
     empezar,
     destruir() {
       vivo = false; relojes.forEach(clearTimeout); removeEventListener('keydown', tecla);
-      ag?.destruir(); ag = null; bum.removeAttribute('src'); bum.load(); if (ctx && !sonando) ctx.close(); negro.remove(); capa.remove();
+      ag?.destruir(); ag = null; if (sonando) { bum.removeAttribute('src'); bum.load(); } else listo.soltar(); negro.remove(); capa.remove();
     },
   };
 }

@@ -20,7 +20,10 @@
 .ag-botones .elegido{box-shadow:0 0 0 3px #030504,0 0 0 5px #F2F5F3,0 0 26px rgba(31,224,101,.6)}
 .ag-botones button:not(.elegido){opacity:.92}
 .ag-nota{margin-top:14px;font:400 12px/1.4 Sora,sans-serif;color:rgba(242,245,243,.55)}
-.ag-beta{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);background:rgba(18,22,20,.8);color:#1FE065;border:1px solid rgba(31,224,101,.4);border-radius:99px;padding:9px 16px;font:700 12px Sora,sans-serif;letter-spacing:.04em;cursor:pointer}
+.ag-pie{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);display:flex;gap:10px}
+.ag-botones--dos{flex-direction:column}
+.ag-botones--dos button{flex:none}
+.ag-beta{background:rgba(18,22,20,.8);color:#1FE065;border:1px solid rgba(31,224,101,.4);border-radius:99px;padding:9px 16px;font:700 12px Sora,sans-serif;letter-spacing:.04em;cursor:pointer}
 /* El resultado: el recuento y debajo los nombres de cada lado. Cabe con 18, y si no, se desplaza */
 .ag-resultado{top:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 62px);overflow-y:auto;pointer-events:auto}
 .ag-resultado.con-beta{bottom:calc(env(safe-area-inset-bottom,0px) + 112px)}

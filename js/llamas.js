@@ -6,7 +6,9 @@
      calendario con sus convocados o, si no hay, el último jugado.
    · Resumen y Plantilla con su dibujo, y la ficha de un partido (la misma en Inicio y Resumen).
    · La entrada del agujero negro (js/llamas-transicion.js): una vez por dispositivo, la primera
-     vez que se abre la app con la etapa en curso.
+     vez que se abre la app con la etapa en curso. Se repite desde el agujero de «???», con la
+     votación cerrada («Ir a En llamas», js/agujero-app.js). Antes de activarla, el admin tiene un
+     botón al final de Inicio.
    Lo que maneja el admin (la frase, los días, las pestañas y la convocatoria) está en las
    pestañas Ajustes y Convocatorias de la hoja de la etapa; se cambia en el portal o en el Excel.
    El dibujo, los textos y los tiempos son del chat de diseño: se copian tal cual.
@@ -153,8 +155,10 @@ function renderInicioLlamas() {
   else if (falta && (!ultimo || falta.fecha > ultimo.fecha)) que = renderSinResultadoLl(falta);
   else if (ultimo) que = renderJugadoLl(ultimo);
   else que = '<p class="ll-nota">Aún no se ha jugado ningún partido.</p>';
-  return `<div class="ll-inicio">${que}<button class="ll-otra-vez" type="button" data-ll-entrada>Volver a ver la entrada</button></div>`;
+  return `<div class="ll-inicio">${que}${entradaDePrueba() ? '<button class="ll-otra-vez" type="button" data-ll-entrada>Volver a ver la entrada</button>' : ''}</div>`;
 }
+// Solo el admin de Temporada, y solo mientras la etapa no está en curso
+const entradaDePrueba = () => tienePermiso('temporada') && modoTemporada(temporadaPorId(STATE.season)) === 'proxima';
 
 // La cuenta atrás. Al acabar la hora del partido, Inicio cambia solo
 let relojLl = 0;
@@ -446,20 +450,16 @@ function quizaEntradaLlamas() {
   abrirEntradaLlamas();
 }
 
-async function abrirEntradaLlamas() {
-  if (entradaLl) return;
-  if (STATE.activeTab !== 'inicio') switchTab('inicio', { animar: false });
-  paginaDe('inicio').scrollTop = 0;
+const MATERIAL_LL = { video: `${RUTA_LL}bum.mp4`, sonido: 'audio/llamas/explosion.mp3' };
+const ESPERA_SONIDO_LL = 1500;   // con el botón del agujero: lo más que se espera al mp3
+
+function nuevaEntrada() {
   const capa = document.createElement('div');
   capa.className = 'lt';
-  capa.style.background = '#000';
-  document.body.appendChild(capa);
   let acabar;
-  const esta = entradaLl = { capa, control: null, fin: new Promise(r => { acabar = r; }), cerrar: null };
+  const esta = entradaLl = { capa, control: null, pulsada: false, fin: new Promise(r => { acabar = r; }), cerrar: null };
   fuego.tapado = true;
   fuego.forzada = true;   // el fuego de la llamarada se va cargando debajo
-  actualizarLlamas();
-  moverLlamas();
   esta.cerrar = () => {
     if (entradaLl !== esta) return;
     entradaLl = null;
@@ -469,26 +469,84 @@ async function abrirEntradaLlamas() {
     moverLlamas();
     acabar();
   };
+  return esta;
+}
+function ponerInicioDebajo() {
+  if (STATE.activeTab !== 'inicio') switchTab('inicio', { animar: false });
+  paginaDe('inicio').scrollTop = 0;
+  actualizarLlamas();
+  moverLlamas();
+}
+function montarEntrada(esta, t, op) {
+  esta.control = t.montarTransicion(esta.capa, {
+    ...MATERIAL_LL,
+    golpe: GOLPE_LL,
+    ...op,
+    alRevelar() { fuego.tapado = false; llamarada(); moverLlamas(); },
+    alAcabar() {
+      // Vista: al acabar, y solo si es la de verdad (no la del admin mirándola antes de activarla)
+      if (temaEnCurso() === 'llamas') { try { localStorage.setItem(ENTRADA_LL_KEY, '1'); } catch { /* saldrá otra vez */ } }
+      esta.cerrar();
+    },
+  });
+}
+
+async function abrirEntradaLlamas() {
+  if (entradaLl) return;
+  const esta = nuevaEntrada();
+  esta.capa.style.background = '#000';
+  document.body.appendChild(esta.capa);
+  ponerInicioDebajo();
   try {
     const [a, t] = await Promise.all([import('./agujero.js'), import('./llamas-transicion.js')]);
     if (entradaLl !== esta) return;
-    capa.removeAttribute('style');
-    esta.control = t.montarTransicion(capa, {
-      montarAgujero: a.montarAgujero,
-      video: `${RUTA_LL}bum.mp4`,
-      sonido: 'audio/llamas/explosion.mp3',
-      golpe: GOLPE_LL,
-      alRevelar() { fuego.tapado = false; llamarada(); moverLlamas(); },
-      alAcabar() {
-        // Vista: al acabar, y solo si es la de verdad (no la del admin mirándola antes de activarla)
-        if (temaEnCurso() === 'llamas') { try { localStorage.setItem(ENTRADA_LL_KEY, '1'); } catch { /* saldrá otra vez */ } }
-        esta.cerrar();
-      },
-    });
+    esta.capa.removeAttribute('style');
+    montarEntrada(esta, t, { montarAgujero: a.montarAgujero });
   } catch (e) {
     console.warn('[llamas] No se ha podido abrir la entrada:', e);
     esta.cerrar();
   }
+}
+
+/* ── La misma entrada, desde el agujero de «???» ── */
+let preparadaLl = null;   // { t: el módulo, cosas: el vídeo y el sonido cargándose, lista }
+function prepararEntradaLlamas() {
+  if (preparadaLl) return preparadaLl;
+  const p = preparadaLl = { t: null, cosas: null, lista: null, suelta: false };
+  p.lista = import('./llamas-transicion.js').then(t => { p.t = t; if (!p.suelta) p.cosas = t.prepararTransicion(MATERIAL_LL); });
+  p.lista.catch(() => { if (preparadaLl === p) preparadaLl = null; });
+  return p;
+}
+function soltarEntradaLlamas() {   // se cierra el agujero sin usarla, o antes de que haya cargado
+  if (entradaLl?.pulsada && !entradaLl.capa.isConnected) entradaLl.cerrar();
+  if (!preparadaLl) return;
+  preparadaLl.suelta = true;
+  preparadaLl.cosas?.soltar();
+  preparadaLl = null;
+}
+
+// Con el agujero que ya se está viendo ({ raiz, control }): pasa entero a la capa de la entrada, así
+// que no cambia de sitio ni de tamaño, y empieza sin otro toque. alTapar(): ya está encima; toca salir
+// del agujero. Todo seguido dentro del toque si está cargado: el iPhone solo deja sonar así
+function entradaDesdeAgujero({ agujero, alTapar, siFalla }) {
+  if (entradaLl) return;
+  const p = prepararEntradaLlamas();
+  preparadaLl = null;
+  const esta = nuevaEntrada();
+  esta.pulsada = true;
+  const empezar = () => {
+    if (entradaLl !== esta) { p.cosas?.soltar(); return; }
+    document.body.appendChild(esta.capa);
+    montarEntrada(esta, p.t, { agujero, preparado: p.cosas, espera: ESPERA_SONIDO_LL });
+    esta.control.empezar();
+    alTapar();
+  };
+  if (p.cosas) { empezar(); return; }
+  p.lista.then(empezar).catch(e => {
+    console.warn('[llamas] No se ha podido abrir la entrada:', e);
+    esta.cerrar();
+    siFalla();
+  });
 }
 
 // La alarma de instalar la app no sale encima de la entrada: espera a que acabe
@@ -510,7 +568,7 @@ function initLlamas() {
   document.addEventListener('click', e => {
     const ficha = e.target.closest?.('[data-ll-ficha]');
     if (ficha) { abrirFichaCalendario(ficha.dataset.llFicha); return; }
-    if (e.target.closest?.('[data-ll-entrada]')) { abrirEntradaLlamas(); return; }
+    if (e.target.closest?.('[data-ll-entrada]')) { if (entradaDePrueba()) abrirEntradaLlamas(); return; }
     const caja = e.target.closest?.('[data-ll-play]')?.closest('[data-ll-video]');
     if (caja) {
       caja.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${caja.dataset.llVideo}?autoplay=1&rel=0&playsinline=1"
@@ -523,7 +581,7 @@ function initLlamas() {
   window.addEventListener('hashchange', () => {
     if (!hashConcreto(location.hash)) return;
     abiertaEnConcreto = true;
-    if (entradaLl && !entradaLl.capa.matches('.es-colapso, .es-bum')) entradaLl.cerrar();
+    if (entradaLl && !entradaLl.pulsada && !entradaLl.capa.matches('.es-colapso, .es-bum')) entradaLl.cerrar();
   });
   document.addEventListener('visibilitychange', () => {
     moverLlamas();

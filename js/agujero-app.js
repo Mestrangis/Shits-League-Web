@@ -9,6 +9,8 @@
      volver a ella tras un buen rato), para todos. La X lo cierra.
    · «Entrar» mete la cámara en el agujero y monta la votación (js/votacion-t2.js):
      las condiciones y el voto o, si ya has votado, los resultados.
+   · Con En llamas en curso y la votación cerrada, dos botones: «Ir a En llamas» (la entrada de
+     js/llamas.js, con este mismo agujero) y «Ver la votación» (el resultado, con vuelta).
    Se entra por #agujero, con su entrada en el historial: la X y el botón atrás hacen lo
    mismo, y abren las notificaciones.
    · Modo prueba, solo para el admin: #agujero-prueba (o el botón del panel) abre la votación
@@ -186,12 +188,20 @@ function opcionesAgujero(votacion) {
   const { pregunta, recuento } = agujeroAjuste;
   const fase = agujeroPrueba ? 'votacion' : agujeroAjuste.fase;
   const t = temporadaAgujero();
+  const dos = !agujeroPrueba && fase === 'cerrada' && temaEnCurso() === 'llamas';
+  const viendo = !dos || !!agujeroVista?.verResultado;   // el resultado, o los dos botones
   return {
     fase,
     pregunta: escaparApp(agujeroPrueba ? '¿Temporada 2?' : pregunta),
     sesion: !!getSessionPlayer(),
     votado: (agujeroPrueba ? pruebaVoto : agujeroVoto) !== null,
-    resultadoHtml: fase === 'cerrada' && recuento ? votacion.htmlResultados(recuento, { final: true }) : '',
+    llamas: viendo ? '' : escaparApp(temporadaPorId(temporadaEnCursoId).etiqueta),
+    volver: dos && viendo,
+    resultadoHtml: fase !== 'cerrada' || !viendo ? '' : recuento ? votacion.htmlResultados(recuento, { final: true })
+      : dos ? '<p class="vt-nota">Cargando el recuento…</p>' : '',
+    onLlamas: irAEnLlamas,
+    onVerVotacion: () => verResultadoAgujero(true),
+    onVolver: () => verResultadoAgujero(false),
     beta: !!t && puedeAbrirTemporada(t),
     onLogin: () => openSessionModal(),
     onPasar: entrarEnVotacion,
@@ -199,12 +209,32 @@ function opcionesAgujero(votacion) {
   };
 }
 // Lo que obliga a montarlo otra vez
-const firmaAgujero = o => JSON.stringify([o.fase, o.pregunta, o.sesion, o.votado, o.resultadoHtml, o.beta]);
+const firmaAgujero = o => JSON.stringify([o.fase, o.pregunta, o.sesion, o.votado, o.resultadoHtml, o.beta, o.llamas, o.volver]);
+
+function verResultadoAgujero(si) {
+  if (!agujeroVista || agujeroEntrando) return;
+  agujeroVista.verResultado = si;
+  pintarAgujero().catch(e => console.warn('[agujero]', e.message));
+  if (si && !agujeroAjuste.recuento) actualizarAgujero();
+}
+
+// «Ir a En llamas»: este mismo agujero pasa a la entrada, que empieza ya; debajo, se sale a la etapa
+function irAEnLlamas() {
+  const vista = agujeroVista;
+  if (!vista?.control || agujeroEntrando) return;
+  agujeroEntrando = true;   // ya no se repinta
+  entradaDesdeAgujero({
+    agujero: { raiz: vista.raiz, control: vista.control },
+    alTapar: () => { vista.control = null; salirDelAgujero(ponerInicioDebajo); },
+    siFalla: () => salirDelAgujero(ponerInicioDebajo),
+  });
+}
 
 async function pintarAgujero() {
   const m = await cargarModulosAgujero();
   if (!agujeroPedido || !agujeroVista || agujeroVista.flujo || agujeroEntrando) return;
   const o = opcionesAgujero(m.votacion);
+  if (o.llamas) prepararEntradaLlamas();   // el vídeo y el sonido, por si pulsa «Ir a En llamas»
   agujeroVista.control?.destruir();
   agujeroVista.control = m.montarAgujero(agujeroVista.raiz, o);
   agujeroVista.firma = firmaAgujero(o);
@@ -274,7 +304,7 @@ function mostrarAgujero() {
     ${agujeroPrueba ? '<div class="agujero-modo-prueba">Modo prueba · no cuenta</div>' : ''}`;
   document.body.appendChild(capa);
   capa.querySelector('.agujero-cerrar').addEventListener('click', pedirSalirDelAgujero);
-  agujeroVista = { capa, raiz: capa.querySelector('.agujero-raiz'), control: null, firma: '', flujo: null, flujoRaiz: null, video: null };
+  agujeroVista = { capa, raiz: capa.querySelector('.agujero-raiz'), control: null, firma: '', flujo: null, flujoRaiz: null, video: null, verResultado: false };
   programarVideoAgujero();
   pintarAgujero().catch(e => console.warn('[agujero] No se ha podido montar:', e.message));
   actualizarAgujero();
@@ -291,6 +321,8 @@ function cerrarAgujero() {
   agujeroVista?.control?.destruir();
   agujeroVista?.capa.remove();
   agujeroVista = null;
+  agujeroEntrando = false;
+  soltarEntradaLlamas();
   agujeroPrueba = false;
   pruebaVoto = null;
   agujeroSaliendo = false;
@@ -299,8 +331,11 @@ function cerrarAgujero() {
 }
 
 // La X: fuera del agujero, a la app normal en la temporada en curso
-function salirDelAgujero() {
-  const aLaEnCurso = () => { if (STATE.season !== temporadaEnCursoId) switchSeason(temporadaEnCursoId, { elegida: false }); };
+function salirDelAgujero(despues = null) {
+  const aLaEnCurso = () => {
+    if (STATE.season !== temporadaEnCursoId) switchSeason(temporadaEnCursoId, { elegida: false });
+    despues?.();
+  };
   if (esHashAgujero(location.hash)) volverDelAgujero(aLaEnCurso);
   else { cerrarAgujero(); aLaEnCurso(); }   // el historial ya no está en el agujero
 }

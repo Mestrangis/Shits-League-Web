@@ -2,6 +2,8 @@
 // montarAgujero(contenedor, {fase:'agujero'|'votacion'|'cerrada', pregunta, sesion, votado, onLogin, onPasar,
 //   beta, onEntrar, resultadoHtml})
 //   votacion: sin sesión, «Iniciar sesión» (onLogin); con sesión, «Entrar» (onPasar).
+//   llamas: con una etapa en llamas en curso y la votación cerrada, su nombre: dos botones, «Ir a …» (onLlamas)
+//     y «Ver la votación» (onVerVotacion). volver: en el resultado, la vuelta a esos botones (onVolver).
 //   resultadoHtml: el resultado ya pintado (votacion-t2.js → htmlResultados), en el sitio de la votación.
 // Devuelve {entrar(), alejar(ms), silenciar(si), destruir()}. alejar(ms): el agujero se va hacia el fondo hasta
 // ser un punto, con las estrellas y el disco cayendo detrás; lo usa js/llamas-transicion.js. La promesa, al acabar. silenciar(true) suspende el sonido (el vídeo encima) y false lo reanuda. entrar(): la cámara se mete en el agujero, que crece hasta llenar la
@@ -207,6 +209,7 @@ export function montarAgujero(raiz, op = {}) {
 
   // ---------- interfaz ----------
   const votacion = op.fase === 'votacion';
+  const conBeta = op.beta && !votacion && !op.llamas;
   ui.innerHTML = `
     <div class="ag-marca">???</div>
     ${votacion ? `<div class="ag-voto ag-voto--abajo">
@@ -214,11 +217,24 @@ export function montarAgujero(raiz, op = {}) {
         <div class="ag-botones"><button class="ag-si" type="button" data-ag-accion>${op.sesion ? 'Entrar' : 'Iniciar sesión'}</button></div>
         <div class="ag-nota">${!op.sesion ? 'Si no tienes el código, pídeselo al Dictador (Marcos)' : op.votado ? 'Ya has votado. Entra para ver los resultados.' : ''}</div>
       </div>` : ''}
-    ${op.resultadoHtml ? `<div class="ag-voto ag-resultado${op.beta ? ' con-beta' : ''}">${op.resultadoHtml}</div>` : ''}
+    ${op.llamas ? `<div class="ag-voto ag-voto--abajo">
+        <div class="ag-botones ag-botones--dos"><button class="ag-si" type="button" data-ag-llamas>Ir a ${op.llamas}</button><button class="ag-no" type="button" data-ag-votacion>Ver la votación</button></div>
+      </div>` : ''}
+    ${op.resultadoHtml ? `<div class="ag-voto ag-resultado${op.beta || op.volver ? ' con-beta' : ''}">${op.resultadoHtml}</div>` : ''}
     <div class="ag-pista">Toca el vacío</div>
-    ${op.beta && !votacion ? '<button class="ag-beta">Entrar a la temporada</button>' : ''}`;
+    <div class="ag-pie">${op.volver ? '<button class="ag-beta" type="button" data-ag-volver>Volver</button>' : ''}${conBeta ? '<button class="ag-beta" type="button" data-ag-beta>Entrar a la temporada</button>' : ''}</div>`;
   const pista = ui.querySelector('.ag-pista');
-  if (op.beta && !votacion) ui.querySelector('.ag-beta').onclick = () => op.onEntrar && op.onEntrar();
+  const alPulsar = (q, f) => { const b = ui.querySelector(q); if (b) b.onclick = f; };
+  alPulsar('[data-ag-beta]', () => op.onEntrar?.());
+  alPulsar('[data-ag-volver]', () => op.onVolver?.());
+  alPulsar('[data-ag-votacion]', () => op.onVerVotacion?.());
+  // Como al tocar el vacío (sonido y golpe), con los botones desvaneciéndose
+  alPulsar('[data-ag-llamas]', () => {
+    sonido(); golpe();
+    pista.classList.add('fuera');
+    ui.inert = true; ui.style.transition = 'opacity .5s'; ui.style.opacity = '0';
+    op.onLlamas?.();
+  });
   const accion = ui.querySelector('[data-ag-accion]');
   if (accion) accion.onclick = () => (op.sesion ? op.onPasar && op.onPasar() : op.onLogin && op.onLogin());
 
