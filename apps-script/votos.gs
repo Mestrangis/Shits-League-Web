@@ -528,10 +528,10 @@ function estadoSistema() {
   };
 }
 
-// Una hoja para una temporada nueva: copia la de la temporada en curso con las mismas pestañas y
-// columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la web).
+// Una hoja para una temporada nueva: copia la última sin tema (la de En llamas tiene pestañas solo
+// suyas), aunque no sea la que está en curso, con las mismas pestañas y columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la web).
 // Devuelve la línea que hay que añadir en ajustes.js. Necesita el permiso de Google Drive (autorizar)
-// En una etapa con tema (En llamas), con sus jugadores y sus pestañas ya puestas (prepararHojaLlamas).
+// Una etapa con tema (En llamas) sale de la que está en curso, con sus jugadores y sus pestañas ya puestas (prepararHojaLlamas).
 function crearHojaTemporada(body) {
   // ajustes.js, recién leído: si la temporada se acaba de añadir, la copia de 10 minutos no la tiene
   temporadasDeEstaPasada = null;
@@ -542,7 +542,8 @@ function crearHojaTemporada(body) {
   if (!nombre) return { ok: false, error: 'Falta el nombre de la temporada' };
   if (hojaDe(id)) return { ok: false, error: `La ${id} ya tiene hoja en ajustes.js` };
   const curso = temporadaEnCurso();
-  const base = curso && hojaDe(curso) ? curso : ordenTemporadas().filter(k => hojaDe(k)).pop();
+  const normales = ordenTemporadas().filter(k => hojaDe(k) && !temaDe(k));
+  const base = temaDe(id) && normales.includes(curso) ? curso : normales.pop();
   if (!base) return { ok: false, error: 'No hay ninguna hoja de la que copiar' };
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -560,7 +561,7 @@ function crearHojaTemporada(body) {
     if (tema) prepararHojaLlamas(copia, jugadores);
     const archivo = DriveApp.getFileById(copia.getId());
     archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    // Junto a la de la temporada en curso, si se puede
+    // Junto a la copiada, si se puede
     try {
       const carpetas = DriveApp.getFileById(original.getId()).getParents();
       if (carpetas.hasNext()) archivo.moveTo(carpetas.next());

@@ -91,3 +91,69 @@ test('Rush se abre a todos solo si la temporada tiene rush: true (portal)', () =
   const a = cargar();
   assert.equal(a.ev(`TEMPORADAS.filter(t => t.rush === true).map(t => t.id).join()`), '26-27');
 });
+
+/* ── La carga del fuego ── */
+// Descargas de mentira que acaban cuando se dice. pedidas: en el orden en que salen
+function conDescargas() {
+  const a = cargar(), pedidas = [], fin = {};
+  a.poner({});
+  const red = { fetch: ruta => { const n = ruta.split('/').pop(); pedidas.push(n); return new Promise(r => { fin[n] = ok => r({ ok, status: 1, arrayBuffer: async () => 0 }); }); } };
+  a.ev('(o => { globalThis.fetch = o.fetch; })')(red);
+  return { ...a, pedidas, acaba: async (n, ok = true) => { fin[n](ok); await new Promise(r => setImmediate(r)); } };
+}
+const VIDEOS_LL = `(() => {
+  const nodo = id => ({ id, dataset: {}, style: {}, paused: true, classList: { add() {}, remove() {}, contains: () => false }, play: () => Promise.resolve(), pause() {}, load() {}, removeAttribute() {} });
+  const N = globalThis.N = Object.fromEntries(['llToca', 'llMed', 'llAviva', 'llTit', 'llSuelo'].map(i => [i, nodo(i)]));
+  document.getElementById = i => N[i] ?? null; moverLlamas = () => {}; })()`;
+
+test('el fuego se pide por orden: medallón, suelo y título, y al final el de avivar', async () => {
+  for (const [llama, orden] of [['arde', ['med-arde.mp4', 'suelo-arde.mp4', 'titulo.mp4', 'aviva.mp4']], ['apaga', ['med-apaga.mp4', 'suelo-apaga.mp4', 'titulo.mp4', 'med-arde.mp4']], ['brasas', ['med-brasas.mp4', 'med-apaga.mp4']]]) {
+    const a = conDescargas();
+    a.ev(VIDEOS_LL); a.ev(`pintarFuego('${llama}')`);
+    assert.deepEqual(a.pedidas, orden.slice(0, 1), 'solo el medallón');
+    assert.equal(a.ev('N.llMed.src'), undefined, 'no se pone hasta que ha bajado');
+    await a.acaba(orden[0], llama !== 'apaga');   // aunque falle, sigue
+    assert.equal(a.ev('N.llMed.src'), `video/llamas/${orden[0]}`);
+    if (llama !== 'brasas') {
+      assert.deepEqual(a.pedidas, orden.slice(0, 3));
+      await a.acaba(orden[1]);
+      assert.equal(a.pedidas.length, 3, 'el de avivar espera a los dos');
+      await a.acaba(orden[2]);
+    }
+    assert.deepEqual(a.pedidas, orden);
+    await a.acaba(orden.at(-1));
+    assert.equal(a.ev('N.llAviva.src'), `video/llamas/${orden.at(-1)}`);
+  }
+});
+
+test('la primera entrada: se puede tocar con todo bajado o, si falta algo, a los 10 segundos', async () => {
+  for (const tarde of [false, true]) {
+    const a = conDescargas(), relojes = [];
+    a.ev('(f => { globalThis.setTimeout = f; })')((f, ms) => relojes.push([f, ms]));
+    let lista = false, bum;
+    a.ev('cargaEntrada')({ lista: new Promise(r => { bum = r; }) }).then(() => { lista = true; });
+    const pasa = () => new Promise(r => setImmediate(r));
+    assert.equal(relojes[0][1], 10000);
+    await a.acaba('med-arde.mp4'); await a.acaba('suelo-arde.mp4'); bum(); await pasa();
+    assert.equal(lista, false, 'falta el título');
+    if (tarde) relojes[0][0](); else await a.acaba('titulo.mp4');
+    await pasa();
+    assert.equal(lista, true);
+  }
+});
+
+test('mientras carga, tocar no empieza la entrada', async () => {
+  const nodo = () => ({ style: {}, classList: { add() {} }, before() {}, addEventListener() {}, appendChild() {}, querySelector: nodo });
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }), document: { createElement: nodo }, addEventListener() {}, removeEventListener() {} });
+  const { montarTransicion } = await import('../../js/llamas-transicion.js');
+  let abrir, veces = 0;
+  const dichos = [];
+  const t = montarTransicion(nodo(), { video: 'x', esperar: new Promise(r => { abrir = r; }), alRevelar: () => { veces++; },
+    montarAgujero: (_, o) => { dichos.push(o.cargando); return { cargando: si => dichos.push(si), destruir() {} }; } });
+  t.empezar();
+  assert.equal(veces, 0);
+  abrir(); await new Promise(r => setImmediate(r));
+  t.empezar(); t.empezar();
+  assert.equal(veces, 1);
+  assert.deepEqual(dichos, [true, false], '«Cargando» y después «Toca el vacío»');
+});

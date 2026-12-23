@@ -10,16 +10,20 @@
 //   agujero:       { raiz, control } de un agujero ya montado (opcional): se usa ese mismo, tal como está en la
 //                  pantalla, en vez de montar otro. Lo que quede suyo se destruye aquí
 //   preparado:     lo de prepararTransicion, si ya se ha cargado antes (opcional)
+//   esperar:       una promesa (opcional): hasta que se cumpla, el agujero dice «Cargando» y no se empieza al tocar
 //   espera:        cuánto se espera al sonido, en ms, si al empezar aún no ha llegado (0 si no se pone)
 // Devuelve { empezar(), destruir() }. Empieza sola al tocar la pantalla.
 const COLAPSO = 2100, SILENCIO = 520, REVELAR = 420, FIN = 2900;
 
-// El vídeo y el sonido, cargándose. Lo usa una sola transición; si al final no hay ninguna, soltar()
-export function prepararTransicion({ video, sonido }) {
+// El vídeo y el sonido, cargándose (lista: cuando están los dos). Lo usa una sola transición; si al final no hay
+// ninguna, soltar(). traer(ruta): baja el vídeo entero antes de ponerlo (opcional): el iPhone no lo carga hasta el play
+export function prepararTransicion({ video, sonido, traer }) {
   const bum = document.createElement('video');
-  bum.className = 'lt-bum'; bum.muted = true; bum.playsInline = true; bum.preload = 'auto'; bum.src = video;
-  const p = { bum, ctx: null, pista: null, carga: Promise.resolve(),
-    soltar() { bum.removeAttribute('src'); bum.load(); if (p.ctx && p.ctx.state !== 'closed') p.ctx.close(); } };
+  bum.className = 'lt-bum'; bum.muted = true; bum.playsInline = true; bum.preload = 'auto';
+  let puesto = false;
+  const p = { bum, ctx: null, pista: null, carga: Promise.resolve(), lista: null,
+    poner() { if (!puesto) { puesto = true; bum.src = video; } },
+    soltar() { puesto = true; bum.removeAttribute('src'); bum.load(); if (p.ctx && p.ctx.state !== 'closed') p.ctx.close(); } };
   const AC = sonido && (window.AudioContext || window.webkitAudioContext);
   if (AC) {
     p.ctx = new AC();
@@ -27,6 +31,9 @@ export function prepararTransicion({ video, sonido }) {
       .then(b => new Promise((si, no) => p.ctx.decodeAudioData(b, si, no)))
       .then(b => { p.pista = b; }).catch(e => console.warn('[llamas] sin sonido:', e));
   }
+  const traido = traer ? traer(video) : null;
+  if (traido) traido.then(p.poner); else p.poner();
+  p.lista = Promise.all([traido, p.carga]);
   return p;
 }
 
@@ -42,7 +49,9 @@ export function montarTransicion(capa, op) {
   const listo = op.preparado ?? prepararTransicion(op), { bum, ctx } = listo;
   luz.before(bum);
   if (op.agujero) $('.lt-ag').appendChild(op.agujero.raiz);
-  let ag = op.agujero ? op.agujero.control : op.montarAgujero($('.lt-ag'), { fase: 'agujero' });
+  let ag = op.agujero ? op.agujero.control : op.montarAgujero($('.lt-ag'), { fase: 'agujero', cargando: !!op.esperar });
+  let puede = !op.esperar;
+  op.esperar?.then(() => { if (vivo) { puede = true; ag?.cargando?.(false); } });
   let en = false, vivo = true, relojes = [];
   const luego = (ms, f) => relojes.push(setTimeout(() => vivo && f(), ms));
 
@@ -74,8 +83,9 @@ export function montarTransicion(capa, op) {
   function acabar() { if (vivo) op.alAcabar?.(); }
 
   function empezar() {
-    if (en) return;
+    if (en || !puede) return;
     en = true;
+    listo.poner();   // si aún no ha llegado, que venga ya
     if (quieto) {
       op.alRevelar?.();
       capa.style.transition = 'opacity .5s'; capa.style.opacity = '0'; negro.classList.add('es-fuera');

@@ -237,16 +237,99 @@ const SIGUE_LL = { brasas: 'med-apaga', apaga: 'med-arde', arde: 'aviva' };
 const ALTOPE_LL = { arde: 'Más no puede arder.', apaga: 'Se anima, pero hace falta un partido.', brasas: 'No prende. Hay que jugar.' };
 const TITULO_LL = '<svg viewBox="0 0 640 384" aria-hidden="true"><path fill="#f4f1ec" d="M28 354.9V233.4H76.6V256.9H52.7V280.5H75.6V303.4H52.7V331.2H78.2V354.9ZM87.4 354.9V233.4H112.4L123.6 291.6V233.4H147.1V354.9H123.3L111.2 294.1V354.9ZM193.5 354.9V233.4H217.8V334.2H242.8V354.9ZM250.9 354.9V233.4H275.2V334.2H300.2V354.9ZM305.1 354.9 316.8 233.4H358L369.5 354.9H346.5L344.8 335.3H330.2L328.7 354.9ZM331.9 315.9H343L337.6 254.1H336.5ZM378.2 354.9V233.4H415.2L425.5 307.5L435.6 233.4H473V354.9H450.7V267.4L436.8 354.9H415L400.2 267.4V354.9ZM481.7 354.9 493.4 233.4H534.6L546.1 354.9H523.1L521.4 335.3H506.8L505.3 354.9ZM508.5 315.9H519.6L514.2 254.1H513.1ZM583.7 356Q567.1 356 559.7 347.7Q552.4 339.4 552.4 321.3V309.5H576.4V324.7Q576.4 328.9 577.7 331.2Q578.9 333.6 582.1 333.6Q585.4 333.6 586.7 331.7Q588 329.8 588 325.3Q588 319.8 586.9 316Q585.8 312.2 583 308.8Q580.3 305.4 575.5 300.8L564.6 290.5Q552.4 279 552.4 264.1Q552.4 248.6 559.6 240.4Q566.8 232.3 580.4 232.3Q597.2 232.3 604.2 241.2Q611.2 250.1 611.2 268.3H586.5V259.9Q586.5 257.4 585 256Q583.6 254.7 581.2 254.7Q578.3 254.7 577 256.3Q575.6 257.9 575.6 260.5Q575.6 263 577 266Q578.4 268.9 582.5 272.8L596.5 286.3Q600.7 290.3 604.2 294.7Q607.7 299.2 609.9 305.1Q612 311 612 319.5Q612 336.6 605.7 346.3Q599.4 356 583.7 356Z"/></svg>';
 
-const fuego = { llama: null, forzada: false, calor: 0, ve: 0, golpe: 0, avisado: false, chispas: [], marco: 0, ant: 0, aLaVista: true, tapado: false, ojo: null, W: 0, H: 0, c: null };
+const fuego = { llama: null, forzada: false, calor: 0, ve: 0, golpe: 0, avisado: false, chispas: [], marco: 0, ant: 0, aLaVista: true, tapado: false, ojo: null, funde: false, W: 0, H: 0, c: null };
 const elLl = id => document.getElementById(id);
 const quietoLl = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const tocarVideo = v => { v?.play().catch(() => { /* bloqueado: se ve la imagen fija y arranca al primer toque */ }); };
+const tocarVideo = v => { v?.play().catch(() => { /* bloqueado: siguen las brasas y arranca al primer toque */ }); };
+
+/* ── La carga: por orden y sin huecos ──
+   Primero el medallón del estado, después el suelo y el título y, al final, el vídeo de avivar. Cada
+   uno se baja entero (queda guardado: sw.js) y entonces se pone; se ve cuando de verdad se mueve.
+   Mientras no hay medallón, las brasas fijas con un latido; si ya estaba guardado, ni salen. */
+const RESCOLDO_LL_MS = 400;        // guardado en el móvil, lo que se le da antes de sacar las brasas
+const bajadosLl = new Map();       // ruta → promesa de true/false (nunca falla)
+function traerLl(ruta) {
+  if (!bajadosLl.has(ruta)) {
+    bajadosLl.set(ruta, fetch(ruta).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(() => true)
+      .catch(() => { bajadosLl.delete(ruta); return false; }));   // la próxima vez, otra vez
+  }
+  return bajadosLl.get(ruta);
+}
+const videoDe = f => `${RUTA_LL}${f}.mp4`;
+// El fuego de un estado, en su orden, sin ponerlo todavía
+async function cargarFuegoLl(llama) {
+  await traerLl(videoDe(`med-${llama}`));
+  if (llama !== 'brasas') await Promise.all([traerLl(videoDe(`suelo-${llama}`)), traerLl(videoDe('titulo'))]);
+}
+async function guardadoLl(f) {
+  try { return !!await (await caches.open('sl-llamas')).match(new URL(videoDe(f), document.baseURI).href); } catch { return false; }
+}
+
+// Las brasas fijas debajo del medallón: ya, o en un momento si ese vídeo está guardado
+function sacarRescoldo() {
+  const toca = elLl('llToca');
+  if (!toca || fuego.tapado || toca.classList.contains('es-prendido')) return;   // tapado: al destaparse
+  toca.classList.add('es-rescoldo');
+  fuego.funde = true;
+}
+function alDestapar() {
+  fuego.tapado = false;
+  if (quietoLl()) return;
+  if (elLl('llMed')?.dataset.f) setTimeout(sacarRescoldo, RESCOLDO_LL_MS); else sacarRescoldo();
+}
+async function esperarMedallon(f) {
+  if (await guardadoLl(f)) setTimeout(sacarRescoldo, RESCOLDO_LL_MS);
+  else sacarRescoldo();
+}
+
+// Pone un vídeo cuando ha bajado. opacidad: la suya al verse, en alMoverseLl
+async function prenderLl(id, f, opacidad) {
+  const v = elLl(id);
+  if (!v) return;
+  v.dataset.quiere = f;
+  v.dataset.op = opacidad;
+  if (v.dataset.f === f) { if (v.dataset.va) v.style.opacity = opacidad; return; }
+  await traerLl(videoDe(f));
+  if (elLl(id) !== v || v.dataset.quiere !== f || v.dataset.f === f) return;   // ya no es el que toca
+  if (id === 'llMed' && v.dataset.f) { elLl('llToca').classList.remove('es-prendido'); sacarRescoldo(); }
+  v.style.transition = 'none';
+  v.style.opacity = 0;
+  delete v.dataset.va;
+  v.dataset.f = f;
+  v.src = videoDe(f);
+  moverLlamas();
+}
+function alMoverseLl(e) {
+  const v = e.target;
+  if (v.dataset.va || !v.dataset.f) return;
+  v.dataset.va = '1';
+  v.style.transition = fuego.funde ? '' : 'none';   // el fundido, solo si se ha estado esperando
+  v.style.opacity = v.dataset.op;
+  if (v.id === 'llMed') elLl('llToca')?.classList.add('es-prendido');
+}
+async function encenderLl(llama) {
+  const sigue = () => fuego.llama === llama;
+  await prenderLl('llMed', `med-${llama}`, 1);
+  if (!sigue()) return;
+  if (llama !== 'brasas') {
+    await Promise.all([prenderLl('llSuelo', `suelo-${llama}`, { arde: .7, apaga: .6 }[llama]), prenderLl('llTit', 'titulo', { arde: 1, apaga: .45 }[llama])]);
+    if (!sigue()) return;
+  }
+  // El de avivar no se ve hasta que se toca: su opacidad la lleva pasoLl
+  await traerLl(videoDe(SIGUE_LL[llama]));
+  const aviva = elLl('llAviva');
+  if (!sigue() || !aviva) return;
+  if (aviva.dataset.f !== SIGUE_LL[llama]) { aviva.dataset.f = SIGUE_LL[llama]; aviva.src = videoDe(SIGUE_LL[llama]); }
+  if (fuego.calor > 0 && llamasActivas()) tocarVideo(aviva);
+  if (fuego.forzada) traerLl(videoDe(`med-${estadoVisto().llama}`));   // el de verdad, para después de la llamarada
+}
 
 // El suelo en llamas y las chispas van fijos en la pantalla, no en la página
 function montarFondoLl() {
   if (elLl('llSuelo')) return;
   document.body.insertAdjacentHTML('beforeend', `<div class="ll-fondo" aria-hidden="true"><video id="llSuelo" muted loop playsinline preload="auto"></video></div><canvas class="ll-brasas" id="llBrasas" aria-hidden="true"></canvas>`);
   elLl('llSuelo').muted = true;
+  elLl('llSuelo').addEventListener('playing', alMoverseLl);
   medirLl();
 }
 function medirLl() {
@@ -263,13 +346,16 @@ function medirLl() {
 function pintarHeroLlamas(el) {
   if (!elLl('llToca')) {
     el.innerHTML = `
-      <button class="ll-med" id="llToca" type="button" aria-label="Avivar el fuego"><video id="llMed" muted loop playsinline preload="auto"></video><video id="llAviva" muted loop playsinline preload="auto"></video></button>
-      <h1 class="ll-titulo" aria-label="En llamas"><video id="llTit" poster="${RUTA_LL}titulo.jpg" muted loop playsinline preload="none"></video>${TITULO_LL}</h1>
+      <button class="ll-med" id="llToca" type="button" aria-label="Avivar el fuego"><i class="ll-rescoldo"></i><video id="llMed" muted loop playsinline preload="auto"></video><video id="llAviva" muted loop playsinline preload="auto"></video></button>
+      <h1 class="ll-titulo" aria-label="En llamas"><video id="llTit" muted loop playsinline preload="none"></video>${TITULO_LL}</h1>
       <p class="ll-estado" id="llEstado" aria-live="polite"></p>
       <p class="ll-situ" id="llSitu"></p>
       <div class="instalar-aviso" id="instalarAviso" hidden></div>`;
     el.querySelectorAll('video').forEach(v => { v.muted = true; });
+    for (const id of ['llMed', 'llTit']) elLl(id).addEventListener('playing', alMoverseLl);
     montarFondoLl();
+    fuego.funde = false;
+    if (!quietoLl()) esperarMedallon('med-arde');   // antes de saber el estado
     fuego.llama = null;
     fuego.aLaVista = true;
     fuego.ojo?.disconnect();
@@ -289,7 +375,8 @@ function apagarLlamas() {
     if (!v) continue;
     v.pause();
     v.removeAttribute('src');
-    delete v.dataset.f;
+    for (const k of ['f', 'quiere', 'va']) delete v.dataset[k];
+    v.style.opacity = 0;
     v.load();
   }
   document.getElementById('hero-section').innerHTML = '';
@@ -311,24 +398,25 @@ function actualizarLlamas() {
 }
 function ponerEstadoLl(texto) { const el = elLl('llEstado'); if (el && el.textContent !== texto) el.textContent = texto; }
 
-function ponerVideoLl(v, f, poster = true) {
-  if (poster) v.poster = `${RUTA_LL}${f}.jpg`;
-  if (quietoLl() || v.dataset.f === f) return;
-  v.dataset.f = f;
-  v.src = `${RUTA_LL}${f}.mp4`;
-}
-// Solo el vídeo del estado y el siguiente (el que se ve al avivar)
 function pintarFuego(llama) {
   const med = elLl('llMed'), aviva = elLl('llAviva'), tit = elLl('llTit'), suelo = elLl('llSuelo');
   Object.assign(fuego, { llama, calor: 0, ve: 0, avisado: false });
   aviva.style.opacity = 0;
   aviva.pause();
-  ponerVideoLl(aviva, SIGUE_LL[llama], false);
   aviva.style.mixBlendMode = llama === 'arde' ? 'screen' : 'normal';
-  ponerVideoLl(med, `med-${llama}`);
-  suelo.style.opacity = { arde: .7, apaga: .6, brasas: 0 }[llama];
-  tit.style.opacity = { arde: 1, apaga: .45, brasas: 0 }[llama];
-  if (llama !== 'brasas') { ponerVideoLl(suelo, `suelo-${llama}`); ponerVideoLl(tit, 'titulo'); }
+  if (quietoLl()) {   // sin movimiento: solo las imágenes fijas
+    med.poster = `${RUTA_LL}med-${llama}.jpg`;
+    med.style.opacity = 1;
+    suelo.style.opacity = { arde: .7, apaga: .6, brasas: 0 }[llama];
+    tit.style.opacity = { arde: 1, apaga: .45, brasas: 0 }[llama];
+    if (llama !== 'brasas') { suelo.poster = `${RUTA_LL}suelo-${llama}.jpg`; tit.poster = `${RUTA_LL}titulo.jpg`; }
+    return;
+  }
+  // El de avivar del estado anterior ya no vale
+  if (aviva.dataset.f && aviva.dataset.f !== SIGUE_LL[llama]) { aviva.removeAttribute('src'); delete aviva.dataset.f; aviva.load(); }
+  if (llama === 'brasas') for (const v of [suelo, tit]) { delete v.dataset.quiere; v.dataset.op = 0; v.style.transition = ''; v.style.opacity = 0; }
+  if (!med.dataset.f) esperarMedallon(`med-${llama}`);
+  encenderLl(llama);
 }
 
 // Se mueve solo si se ve: en Inicio, con la app delante y sin nada encima
@@ -450,8 +538,14 @@ function quizaEntradaLlamas() {
   abrirEntradaLlamas();
 }
 
-const MATERIAL_LL = { video: `${RUTA_LL}bum.mp4`, sonido: 'audio/llamas/explosion.mp3' };
+const MATERIAL_LL = { video: `${RUTA_LL}bum.mp4`, sonido: 'audio/llamas/explosion.mp3', traer: traerLl };
 const ESPERA_SONIDO_LL = 1500;   // con el botón del agujero: lo más que se espera al mp3
+const ESPERA_CARGA_LL = 10000;   // la primera vez, el agujero es la pantalla de carga: lo más que dice «Cargando»
+// Cuando se puede tocar: con bum, el sonido, el medallón, el suelo y el título, o a los 10 segundos
+const cargaEntrada = cosas => Promise.race([
+  Promise.all([cosas.lista, cargarFuegoLl('arde')]),
+  new Promise(r => setTimeout(r, ESPERA_CARGA_LL)),
+]);
 
 function nuevaEntrada() {
   const capa = document.createElement('div');
@@ -465,7 +559,7 @@ function nuevaEntrada() {
     entradaLl = null;
     esta.control?.destruir();
     capa.remove();
-    if (fuego.tapado) { fuego.tapado = false; fuego.forzada = false; actualizarLlamas(); }
+    if (fuego.tapado) { alDestapar(); fuego.forzada = false; actualizarLlamas(); }
     moverLlamas();
     acabar();
   };
@@ -482,7 +576,7 @@ function montarEntrada(esta, t, op) {
     ...MATERIAL_LL,
     golpe: GOLPE_LL,
     ...op,
-    alRevelar() { fuego.tapado = false; llamarada(); moverLlamas(); },
+    alRevelar() { alDestapar(); llamarada(); moverLlamas(); },
     alAcabar() {
       // Vista: al acabar, y solo si es la de verdad (no la del admin mirándola antes de activarla)
       if (temaEnCurso() === 'llamas') { try { localStorage.setItem(ENTRADA_LL_KEY, '1'); } catch { /* saldrá otra vez */ } }
@@ -501,7 +595,8 @@ async function abrirEntradaLlamas() {
     const [a, t] = await Promise.all([import('./agujero.js'), import('./llamas-transicion.js')]);
     if (entradaLl !== esta) return;
     esta.capa.removeAttribute('style');
-    montarEntrada(esta, t, { montarAgujero: a.montarAgujero });
+    const preparado = t.prepararTransicion(MATERIAL_LL);
+    montarEntrada(esta, t, { montarAgujero: a.montarAgujero, preparado, esperar: quietoLl() ? undefined : cargaEntrada(preparado) });
   } catch (e) {
     console.warn('[llamas] No se ha podido abrir la entrada:', e);
     esta.cerrar();
@@ -514,6 +609,7 @@ function prepararEntradaLlamas() {
   if (preparadaLl) return preparadaLl;
   const p = preparadaLl = { t: null, cosas: null, lista: null, suelta: false };
   p.lista = import('./llamas-transicion.js').then(t => { p.t = t; if (!p.suelta) p.cosas = t.prepararTransicion(MATERIAL_LL); });
+  if (!quietoLl()) cargarFuegoLl('arde');   // y el fuego de debajo
   p.lista.catch(() => { if (preparadaLl === p) preparadaLl = null; });
   return p;
 }

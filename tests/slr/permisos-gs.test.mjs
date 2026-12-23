@@ -197,6 +197,22 @@ test('crear la hoja de En llamas: los mismos jugadores con su carta, los que fal
   assert.equal(JSON.stringify(g.hojas), antes, 'la de la 24/26, intacta');
 });
 
+test('hoja de una temporada normal con En llamas creada: siempre de la última sin tema, vacía y con las pestañas de siempre', () => {
+  for (const enCurso of ['24-26', '00-01']) {
+    const { g, antes, hojas } = montarLlamas();
+    g.estado.enCurso = enCurso;
+    const llamasAntes = JSON.stringify(hojas);
+    const r = pedir(g, 'crearHojaTemporada', 'codigo-marcos', { id: '27-28', nombre: 'Temporada 27/28' });
+    assert.equal(r.ok, true, r.error);
+    assert.equal(r.base, '26-27', enCurso);   // la última normal con hoja, como en el ajustes.js de verdad
+    assert.doesNotMatch(r.linea, /tema/);
+    const nuevas = g.libros[r.id].hojas;
+    assert.deepEqual(Object.keys(nuevas).sort(), ['Dispositivos', 'Jornadas', 'Jugadores', 'MVPs', 'Votaciones'], enCurso);
+    for (const [n, filas] of Object.entries(nuevas)) assert.equal(filas.length, 1, `${n}: solo la cabecera`);
+    assert.equal(JSON.stringify(g.hojas) + JSON.stringify(hojas), antes + llamasAntes, 'las demás, intactas');
+  }
+});
+
 test('convocatoria: empieza con los síes de la 24/26 y se guarda en la hoja de la etapa, una por fecha', () => {
   const { g, antes, hojas } = montarLlamas();
   let p = etapa(g, 'etapaAdmin', 'codigo-ana').partidos[0];

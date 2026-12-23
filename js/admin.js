@@ -282,7 +282,7 @@ function htmlCrearHoja() {
   // Si hay una etapa en ajustes.js esperando su hoja, esa; si no, la siguiente temporada
   const sinHoja = etapas().find(t => t.tema && !t.hoja);
   const t = sinHoja ? { id: sinHoja.id, nombre: sinHoja.etiqueta } : temporadaSiguiente();
-  return `${nota('Copia la hoja de la temporada en curso con las mismas pestañas y columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la app). Luego solo hay que añadir una línea en ajustes.js. La de En llamas sale ya con sus jugadores y sus cartas.')}
+  return `${nota('Copia la hoja de la última temporada normal con las mismas pestañas y columnas, pero sin filas, y la comparte como «cualquiera con el enlace: lector» (así la lee la app). Luego solo hay que añadir una línea en ajustes.js. La de En llamas sale ya con sus jugadores y sus cartas.')}
     <form class="pa-form pa-form--fila" data-pa-crear-hoja>
       <label>Temporada <input type="text" name="id" value="${t.id}" pattern="\\d{2}-\\d{2}" required autocomplete="off"></label>
       <label>Nombre <input type="text" name="nombre" value="${t.nombre}" maxlength="40" required autocomplete="off"></label>

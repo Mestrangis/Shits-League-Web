@@ -5,7 +5,8 @@
 //   llamas: con una etapa en llamas en curso y la votación cerrada, su nombre: dos botones, «Ir a …» (onLlamas)
 //     y «Ver la votación» (onVerVotacion). volver: en el resultado, la vuelta a esos botones (onVolver).
 //   resultadoHtml: el resultado ya pintado (votacion-t2.js → htmlResultados), en el sitio de la votación.
-// Devuelve {entrar(), alejar(ms), silenciar(si), destruir()}. alejar(ms): el agujero se va hacia el fondo hasta
+//   cargando: empieza con «Cargando» en vez de «Toca el vacío», hasta cargando(false) (la entrada de En llamas).
+// Devuelve {entrar(), alejar(ms), silenciar(si), cargando(si), destruir()}. alejar(ms): el agujero se va hacia el fondo hasta
 // ser un punto, con las estrellas y el disco cayendo detrás; lo usa js/llamas-transicion.js. La promesa, al acabar. silenciar(true) suspende el sonido (el vídeo encima) y false lo reanuda. entrar(): la cámara se mete en el agujero, que crece hasta llenar la
 // pantalla de negro; la promesa se cumple al acabar. Todo procedural: canvas 2D + Web Audio (sin archivos).
 export function montarAgujero(raiz, op = {}) {
@@ -202,7 +203,7 @@ export function montarAgujero(raiz, op = {}) {
     gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(.5, t + .05); gg.gain.exponentialRampToValueAtTime(.001, t + 1.6);
     o.connect(gg); gg.connect(master); o.start(t); o.stop(t + 1.7);
   }
-  const alTocar = e => { if (e.target.closest('button,a')) return; sonido(); golpe(); pista.classList.add('fuera'); };
+  const alTocar = e => { if (e.target.closest('button,a')) return; sonido(); golpe(); if (!espera) pista.classList.add('fuera'); };
   raiz.addEventListener('pointerdown', alTocar);
   const visib = () => { if (!ctx) return; document.hidden || callado ? ctx.suspend() : ctx.resume(); };
   document.addEventListener('visibilitychange', visib);
@@ -221,9 +222,13 @@ export function montarAgujero(raiz, op = {}) {
         <div class="ag-botones ag-botones--dos"><button class="ag-si" type="button" data-ag-llamas>Ir a ${op.llamas}</button><button class="ag-no" type="button" data-ag-votacion>Ver la votación</button></div>
       </div>` : ''}
     ${op.resultadoHtml ? `<div class="ag-voto ag-resultado${op.beta || op.volver ? ' con-beta' : ''}">${op.resultadoHtml}</div>` : ''}
-    <div class="ag-pista">Toca el vacío</div>
+    <div class="ag-pista">${op.cargando ? '' : 'Toca el vacío'}</div>
     <div class="ag-pie">${op.volver ? '<button class="ag-beta" type="button" data-ag-volver>Volver</button>' : ''}${conBeta ? '<button class="ag-beta" type="button" data-ag-beta>Entrar a la temporada</button>' : ''}</div>`;
   const pista = ui.querySelector('.ag-pista');
+  // «Cargando» sale solo si tarda: con todo ya guardado no llega a verse
+  let espera = !!op.cargando;
+  const relojEspera = espera && setTimeout(() => { if (espera) pista.textContent = 'Cargando'; }, 300);
+  function cargando(si) { espera = si; clearTimeout(relojEspera); pista.textContent = si ? 'Cargando' : 'Toca el vacío'; }
   const alPulsar = (q, f) => { const b = ui.querySelector(q); if (b) b.onclick = f; };
   alPulsar('[data-ag-beta]', () => op.onEntrar?.());
   alPulsar('[data-ag-volver]', () => op.onVolver?.());
@@ -267,8 +272,9 @@ export function montarAgujero(raiz, op = {}) {
   let callado = false;
   return {
     alejar,
+    cargando,
     entrar,
     silenciar(si) { callado = si; if (ctx) (si ? ctx.suspend() : ctx.resume()).catch?.(() => {}); },
-    destruir() { entrada?.fin(); lejos?.fin(); vivo = false; cancelAnimationFrame(raf); ro.disconnect(); raiz.removeEventListener('pointerdown', alTocar); document.removeEventListener('visibilitychange', visib); ctx && ctx.close(); raiz.innerHTML = ''; raiz.classList.remove('ag'); }
+    destruir() { clearTimeout(relojEspera); entrada?.fin(); lejos?.fin(); vivo = false; cancelAnimationFrame(raf); ro.disconnect(); raiz.removeEventListener('pointerdown', alTocar); document.removeEventListener('visibilitychange', visib); ctx && ctx.close(); raiz.innerHTML = ''; raiz.classList.remove('ag'); }
   };
 }
