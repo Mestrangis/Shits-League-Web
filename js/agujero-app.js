@@ -409,6 +409,7 @@ function alCambiarHistorial() {
 // Con la votación abierta, el agujero sale solo (con En llamas en curso, nunca). deGuardada: por la fase de la última vez
 function abrirSiVotacion(deGuardada = false) {
   if (agujeroPedido || agujeroCerradoAqui || agujeroAjuste.fase !== 'votacion' || !temporadaAgujero() || temaEnCurso()) return;
+  if (resultadoPrueba || location.hash === HASH_RESULTADO) return;   // viendo el resultado de prueba (llamas.js)
   agujeroSinPedirlo = true;
   agujeroAbiertoSolo = deGuardada;
   abrirAgujero();

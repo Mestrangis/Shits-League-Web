@@ -55,14 +55,41 @@ body:not(.llamas-activas) :is(.ll-fondo, .ll-brasas) { visibility: hidden; }
 .ll-nota { color: var(--gris); font-size: 13px; margin-top: 12px; text-shadow: 0 0 4px #000; }
 .ll-toca { display: block; width: 100%; text-align: left; color: inherit; font: inherit; }
 .ll-toca > span { display: block; }
-.ll-toca .ll-marc { display: grid; }
-.ll-toca .ll-goles { display: flex; }
 .ll-toca .ll-ver { display: flex; align-items: center; gap: 8px; margin-top: 20px; font-weight: 700; }
 .ll-ver svg { width: 8px; color: var(--rojo2); }
-.ll-marc { font-size: min(19vw,104px); line-height: 1.06; display: grid; grid-template-columns: 1fr auto; }
-.ll-marc .ll-p, .ll-fm .ll-p { color: #6d6864; }
-.ll-goles { margin-top: 14px; display: flex; gap: 8px; align-items: flex-start; }
-.ll-goles .icono { width: 18px; height: 18px; margin-top: 3px; }
+.ll-fm .ll-p { color: #6d6864; }
+/* El resultado en Inicio */
+.ll-toca .ll-duelo { display: grid; grid-template-columns: 1fr 1fr; margin: 0 -16px; }
+.ll-duelo > span { display: block; min-width: 0; }
+.ll-num { display: flex; justify-content: center; align-items: flex-end; margin-top: -6px; aspect-ratio: 384/512; }
+.ll-cif { position: relative; flex: none; width: 100%; aspect-ratio: 384/512; }
+.ll-num.es-dos .ll-cif { width: 92%; margin: 0 -25.5%; }
+.ll-cif :is(video, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ll-cif video { object-fit: cover; mix-blend-mode: screen; }
+.ll-cif svg { z-index: 1; }
+.es-gana svg { fill: var(--blanco); }
+.es-pierde svg { fill: #46413e; }
+.ll-eq { display: block; text-align: center; font-size: 27px; margin-top: 2px; }
+.ll-eq.ll-p { color: #6d6864; }
+.ll-toca .ll-dato { text-align: center; color: var(--gris); font-size: 14px; margin: 12px 0 18px; }
+.ll-toca .ll-trio { display: flex; justify-content: center; margin: 2px 0 14px; }
+.ll-trio > span { position: relative; width: 29%; margin: 0 -1.5%; }
+.ll-trio img { display: block; width: 100%; height: auto; }
+.ll-trio.es-tres > :nth-child(1) { transform: rotate(-5deg) translateY(6px); }
+.ll-trio.es-tres > :nth-child(2) { z-index: 1; transform: scale(1.07); }
+.ll-trio.es-tres > :nth-child(3) { transform: rotate(5deg) translateY(6px); }
+.ll-suyos { display: flex; justify-content: center; align-items: center; gap: 3px; height: 22px; font-size: 13px; }
+.ll-toca .ll-hechos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.ll-hechos > span { min-width: 0; }
+.ll-hizo { display: flex; align-items: center; gap: 6px; min-height: 34px; border-bottom: 1px solid var(--linea); font-weight: 600; font-size: 14px; }
+.ll-hizo > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ll-hizo b { font-size: 12px; }
+:is(.ll-hizo, .ll-suyos) .icono { width: 16px; height: 16px; }
+.ll-toca .ll-ver--centro { justify-content: center; margin-top: 22px; }
+.ll-prueba { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; color: var(--gris); font-size: 12px; }
+.ll-prueba > span { flex: 0 0 100%; text-align: center; }
+.ll-prueba button { min-height: 36px; padding: 0 12px; border-radius: 8px; background: #242120; color: var(--blanco); font: 600 12px Sora, sans-serif; }
+.ll-prueba [aria-pressed="true"] { background: var(--blanco); color: #000; }
 .ll-video { position: relative; margin-top: 28px; aspect-ratio: 16/9; background: #000 url(../video/llamas/med-arde.jpg) 50% 62%/cover; }
 .ll-video :is(button, a) { position: absolute; inset: 0; width: 100%; display: grid; place-items: center; color: inherit; }
 .ll-video :is(button, a)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0003,#000c); }

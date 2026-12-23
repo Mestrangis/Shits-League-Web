@@ -47,7 +47,7 @@ test('el estado y su línea, según los días hasta el partido más cercano, jug
 test('ajustes de la etapa: lo escrito en la hoja, y lo que falta o no vale, por defecto', () => {
   const a = cargar();
   const leer = filas => a.ev(`JSON.stringify(leerAjustesEtapa(${JSON.stringify(filas)}))`);
-  assert.deepEqual(JSON.parse(leer([])), { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true });
+  assert.deepEqual(JSON.parse(leer([])), { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true, cartas_resultado: true });
   const r = JSON.parse(leer([{ clave: 'Frase ', valor: ' Hola ' }, { clave: 'dias_arde', valor: 'x' }, { clave: 'dias_apaga', valor: '20' }, { clave: 'ver_mvp', valor: 'Sí' }, { clave: 'ver_goleadores', valor: 'no' }]));
   assert.deepEqual(['no', 'si', ''].map(valor => JSON.parse(leer([{ clave: 'cuentan_amistosos', valor }])).cuentan_amistosos), [false, true, true]);
   assert.deepEqual([r.frase, r.dias_arde, r.dias_apaga, r.ver_mvp, r.ver_goleadores], ['Hola', 10, 20, true, false]);
@@ -252,4 +252,46 @@ test('invitados en el portal: añadir, quitar, nombre repetido y el banquillo de
   assert.deepEqual(chips(), ['Hugo', 'Víctor', 'Nacho'], 'otro día: los de siempre');
   tema = null; ev(`borrador.fecha = '2026-12-27'`);
   assert.deepEqual(chips(), ['Hugo', 'Víctor', 'Nacho'], 'con la 24/26 en curso, nada');
+});
+
+/* ── El resultado en Inicio ── */
+test('el resultado: arde solo el que gana, las cartas de sus goleadores y cada uno en su columna', () => {
+  const ver = (d, ajustes) => {
+    const h = conPartidos({}, [partido(d)], ajustes).ev('renderInicioLlamas()');
+    const columnas = h.includes('ll-hechos') ? h.split('ll-hechos')[1].split('ll-ver')[0].split(/<span>(?=<span class="ll-hizo|<\/span>)/).slice(1).map(c => [...c.matchAll(/ll-hizo"><span>([^<]+)/g)].map(m => m[1])) : null;
+    return { arden: [...h.matchAll(/data-ll-num="(\d)"/g)].map(m => m[1]).join(''), numeros: [...h.matchAll(/ll-num (es-\w+)( es-dos)?" role="img" aria-label="(\d+)"/g)].map(m => m[1].slice(3) + (m[2] ? '2' : '') + m[3]),
+      cartas: [...h.matchAll(/Carta de ([^"]+)/g)].map(m => m[1]), columnas };
+  };
+  const g = (...l) => l.map(([nombre, cantidad]) => ({ nombre, cantidad }));
+  // Gana Verde, con un invitado (Primo) que es el que más marca: sale en su columna, pero sin carta
+  assert.deepEqual(ver({}), { arden: '2', numeros: ['gana2', 'pierde1'], cartas: ['Junquera'], columnas: [['Primo', 'Junquera'], ['Nacho']] });
+  assert.deepEqual(ver({ goles_local: 0, goles_visitante: 1, goleadores: g(['Nacho', 1]), asistentes: [] }),
+    { arden: '1', numeros: ['pierde0', 'gana1'], cartas: ['Nacho'], columnas: [[], ['Nacho']] }, 'gana Negro y Verde no tiene a nadie');
+  assert.deepEqual(ver({ goles_local: 3, goles_visitante: 3, jugadores_local: ['Hugo', 'Luis'], goleadores: g(['Luis', 1], ['Hugo', 2], ['Nacho', 3]), asistentes: [] }),
+    { arden: '', numeros: ['gana3', 'gana3'], cartas: ['Junquera', 'Nacho', 'Luis'], columnas: [['Junquera', 'Luis'], ['Nacho']] }, 'empate: de los dos, el primero en el centro');
+  const doce = ver({ goles_local: 12, goles_visitante: 7 });
+  assert.deepEqual([doce.arden, doce.numeros], ['12', ['gana212', 'pierde7']], 'dos cifras');
+  assert.deepEqual(ver({ goleadores: [], asistentes: [] }), { arden: '2', numeros: ['gana2', 'pierde1'], cartas: [], columnas: null });
+  const sin = ver({}, [{ clave: 'cartas_resultado', valor: 'no' }]);
+  assert.deepEqual([sin.cartas, sin.columnas], [[], [['Primo', 'Junquera'], ['Nacho']]], 'apagadas en el portal');
+});
+
+test('el resultado de prueba: solo con el permiso de Temporada y sin tocar los datos', () => {
+  const a = conPartidos({}, []);
+  a.ev(`cuentasActuales = [{ nombre: 'Ana', permisos: [] }]; localStorage.setItem(SESSION_KEY, 'Ana'); resultadoPrueba = '12 - 7'`);
+  assert.doesNotMatch(a.ev('renderInicioLlamas()'), /Prueba|ll-duelo/);
+  a.ev(`cuentasActuales[0].permisos = ['temporada']`);
+  assert.match(a.ev('renderInicioLlamas()'), /Prueba: solo lo ves tú[^]*data-ll-num="1"[^]*data-ll-num="2"/);
+  assert.equal(a.ev('STATE.jornadas.length'), 0);
+});
+
+test('el número se pide después del medallón, el suelo y el título, y antes que el de avivar', async () => {
+  const a = conDescargas();
+  a.ev(VIDEOS_LL);
+  a.ev(`N.num = { dataset: { llNum: '5' }, isConnected: true }; document.querySelectorAll = () => [N.num]; pintarFuego('arde')`);
+  for (const n of ['med-arde.mp4', 'suelo-arde.mp4', 'titulo.mp4']) { assert.ok(!a.pedidas.includes('num-5.mp4')); await a.acaba(n); }
+  assert.equal(a.pedidas.at(-1), 'num-5.mp4');
+  await a.acaba('num-5.mp4');
+  assert.equal(a.ev('N.num.src'), 'video/llamas/num-5.mp4');
+  assert.equal(a.pedidas.at(-1), 'aviva.mp4');
 });

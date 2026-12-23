@@ -486,7 +486,7 @@ function bindInicio(panel) {
 // Después de pintar: el reloj del próximo partido y el carrusel donde estaba
 function prepararInicio(panel) {
   startCountdown(STATE.proximosPartidos[0]?.fecha);
-  relojLlamas();
+  prepararInicioLl(panel);
   vigilarImagenes(panel);
   if (!panel.dataset.bound) {
     bindInicio(panel);

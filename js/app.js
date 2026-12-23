@@ -306,6 +306,7 @@ function avisoApp(texto, tipo = 'error') {
 // Los enlaces de las notificaciones a algo concreto: #partido=AAAA-MM-DD y #mvp=AAAA-MM-DD.
 // Se quitan al abrirse, y si los datos aún no están, se vuelve a mirar cuando lleguen.
 function abrirEnlaceDeHash() {
+  if (location.hash === HASH_RESULTADO) { abrirResultadoPrueba(); return; }   // js/llamas.js
   const m = location.hash.match(/^#(partido|mvp)=(\d{4}-\d{2}-\d{2})$/);
   if (!m) return;
   const j = STATE.jornadas.find(x => x.fecha === m[2]);

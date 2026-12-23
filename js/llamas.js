@@ -14,7 +14,7 @@
 ═══════════════════════════════════════════════ */
 
 /* ── Lo que se ajusta desde el portal ────────────────────────────────────── */
-const AJUSTES_ETAPA_DEFECTO = { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true };
+const AJUSTES_ETAPA_DEFECTO = { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true, cartas_resultado: true };
 
 // filas: las de la pestaña Ajustes, [{ clave, valor }]. Lo que falta o no vale, lo de por defecto
 function leerAjustesEtapa(filas) {
@@ -23,7 +23,7 @@ function leerAjustesEtapa(filas) {
   if (escrito.frase) a.frase = escrito.frase;
   for (const k of ['dias_arde', 'dias_apaga']) { const n = Number(escrito[k]); if (escrito[k] && Number.isInteger(n) && n > 0) a[k] = n; }
   if (a.dias_apaga < a.dias_arde) a.dias_apaga = a.dias_arde;
-  for (const k of Object.keys(a)) if (/^(ver|cuentan)_/.test(k) && escrito[k]) a[k] = /^(s[ií]|true|verdadero|1|x)$/i.test(escrito[k]);
+  for (const k of Object.keys(a)) if (/^(ver|cuentan|cartas)_/.test(k) && escrito[k]) a[k] = /^(s[ií]|true|verdadero|1|x)$/i.test(escrito[k]);
   return a;
 }
 const ajustesEtapa = () => leerAjustesEtapa(STATE.ajustesEtapa);
@@ -145,20 +145,97 @@ function renderSinResultadoLl(p) {
   return `<button class="ll-toca" type="button" data-ll-ficha="${p.fecha}">${diaGrande(p.fecha)}
       <span class="ll-datos">${escaparApp(p.titulo)} · Falta el resultado</span><span class="ll-ver">Ver el partido ${FLECHA_LL}</span></button>`;
 }
-function renderJugadoLl(j) {
-  const lista = l => l.filter(p => p.nombre).map(p => escaparApp(nombreCanonico(p.nombre)) + (p.cantidad > 1 ? ` ${p.cantidad}` : '')).join(', ');
-  const linea = (que, l) => (l.length ? `<span class="ll-goles">${icono(que, que === 'gol' ? 'Goles' : 'Asistencias')}<span>${lista(l)}</span></span>` : '');
-  return `<button class="ll-toca" type="button" ${abrirPartido(j)}>${marcadorLl(j, 'll-marc')}
-      <span class="ll-datos">${queEs(j)} · ${fechaLargaLl(j.fecha)}</span>
-      ${linea('gol', j.goleadores)}${linea('asistencia', j.asistentes)}
-      <span class="ll-ver">Ver el partido ${FLECHA_LL}</span></button>${videoLl(j)}`;
+/* ── El resultado: los dos números, las cartas de los goleadores y quién ha hecho qué ── */
+// El dibujo de cada cifra, del 0 al 9 (el mismo con el que están hechos num-0…num-9.mp4)
+const CIFRAS_LL = [
+  'M192.0 490.0Q155.9 490.0 136.2 469.8Q116.6 449.5 116.6 411.5V283.0Q116.6 242.9 135.3 221.4Q154.0 200.0 192.0 200.0Q230.2 200.0 248.8 221.4Q267.4 242.9 267.4 283.0V411.5Q267.4 449.5 247.8 469.8Q228.2 490.0 192.0 490.0ZM192.0 437.6Q198.6 437.6 202.4 431.6Q206.1 425.6 206.1 418.1V277.5Q206.1 267.5 203.9 260.0Q201.7 252.4 192.0 252.4Q182.3 252.4 180.1 260.0Q177.9 267.5 177.9 277.5V418.1Q177.9 425.6 181.7 431.6Q185.5 437.6 192.0 437.6Z',
+  'M179.5 487.4V268.0Q173.6 274.9 163.4 279.2Q153.2 283.5 144.2 283.5V238.0Q152.8 236.7 162.6 232.4Q172.5 228.2 181.0 220.6Q189.5 213.1 194.0 202.4H239.8V487.4Z',
+  'M117.5 487.4V473.8Q117.5 452.6 124.0 435.7Q130.6 418.8 140.9 404.3Q151.3 389.8 162.8 375.9Q174.0 362.3 184.1 348.0Q194.2 333.7 200.6 316.9Q207.0 300.2 207.0 279.3Q207.0 269.3 204.0 262.1Q201.0 254.9 191.6 254.9Q177.4 254.9 177.4 280.3V315.1H117.5Q117.3 311.3 117.1 306.6Q116.8 302.0 116.8 297.6Q116.8 266.8 123.3 245.4Q129.8 224.0 146.2 212.7Q162.6 201.5 192.4 201.5Q227.8 201.5 247.5 221.4Q267.2 241.3 267.2 278.2Q267.2 303.2 260.7 322.1Q254.2 341.0 243.5 356.4Q232.9 371.9 220.1 387.2Q211.0 398.1 202.5 409.4Q194.0 420.7 187.5 433.7H265.2V487.4Z',
+  'M189.4 490.6Q151.7 490.6 134.6 470.7Q117.4 450.8 117.4 410.7V380.9H175.8V410.9Q175.8 422.2 178.6 430.0Q181.5 437.9 191.4 437.9Q201.4 437.9 204.1 429.4Q206.9 420.9 206.9 401.6V394.5Q206.9 379.8 202.0 368.8Q197.0 357.8 182.6 357.8Q180.8 357.8 179.5 357.9Q178.1 357.9 177.1 358.1V307.0Q191.8 307.0 199.6 300.4Q207.4 293.9 207.4 278.5Q207.4 254.4 193.5 254.4Q184.4 254.4 181.2 261.4Q178.1 268.5 178.1 279.3V287.9H119.2Q119.0 285.9 118.9 283.2Q118.9 280.4 118.9 277.8Q118.9 238.7 137.1 220.4Q155.4 202.1 193.1 202.1Q266.0 202.1 266.0 277.8Q266.0 298.9 260.3 312.6Q254.6 326.2 239.3 331.7Q251.4 337.6 257.2 346.6Q263.0 355.7 264.8 369.1Q266.6 382.5 266.6 401.6Q266.6 444.4 248.7 467.5Q230.8 490.6 189.4 490.6Z',
+  'M197.6 487.6V442.4H113.1V397.9L167.0 202.4H255.7V394.8H270.9V442.4H255.7V487.6ZM163.9 394.8H197.6V251.3Z',
+  'M191.1 491.5Q158.3 491.5 137.5 475.2Q116.7 458.9 116.7 425.3V382.9H175.9V407.3Q175.9 414.9 176.8 422.0Q177.7 429.2 180.9 433.7Q184.2 438.2 191.1 438.2Q200.3 438.2 203.2 432.0Q206.2 425.8 206.2 416.0V360.1Q206.2 353.1 205.3 346.3Q204.4 339.5 201.3 335.0Q198.2 330.4 191.4 330.4Q175.3 330.4 175.3 353.9H123.0V202.4H258.8V255.8H177.0V296.0Q181.2 290.8 188.4 286.8Q195.6 282.9 205.4 282.9Q224.8 282.9 237.0 290.3Q249.2 297.7 255.8 311.0Q262.3 324.3 264.8 341.8Q267.3 359.2 267.3 379.3Q267.3 405.0 264.7 425.7Q262.0 446.3 254.1 461.0Q246.3 475.8 231.2 483.6Q216.0 491.5 191.1 491.5Z',
+  'M193.3 490.0Q163.7 490.0 146.9 479.9Q130.2 469.8 123.3 449.4Q116.4 429.0 116.4 398.6V321.5Q116.4 291.9 118.9 269.3Q121.4 246.6 129.4 231.2Q137.3 215.9 153.0 207.9Q168.7 200.0 194.9 200.0Q212.9 200.0 228.4 206.2Q243.9 212.5 253.5 224.8Q263.0 237.2 263.0 255.8V286.6H208.2V280.8Q208.2 273.6 207.5 266.5Q206.7 259.4 203.8 254.7Q200.9 250.0 193.9 250.0Q184.4 250.0 180.7 255.3Q176.9 260.5 176.9 270.4V327.5Q181.0 319.9 189.1 315.3Q197.2 310.7 208.8 310.7Q232.5 310.7 245.2 320.2Q257.9 329.6 262.7 348.4Q267.6 367.2 267.6 395.3Q267.6 423.8 260.6 445.1Q253.7 466.4 237.4 478.2Q221.1 490.0 193.3 490.0ZM191.2 437.6Q201.2 437.6 203.2 429.1Q205.1 420.6 205.1 407.3V384.3Q205.1 361.0 192.0 361.0Q176.9 361.0 176.9 381.2V416.5Q176.9 437.6 191.2 437.6Z',
+  'M132.3 487.2Q134.9 447.4 143.5 412.8Q152.0 378.2 163.2 348.3Q174.4 318.5 184.7 293.5L200.6 255.2H120.1V202.4H263.9V233.5Q263.9 250.7 258.2 268.1Q252.5 285.6 243.3 306.6Q223.2 352.3 211.3 397.5Q199.4 442.7 196.7 487.2Z',
+  'M192.0 490.5Q151.9 490.5 134.7 467.5Q117.6 444.5 117.6 402.4V383.5Q117.6 361.8 122.7 348.4Q127.9 335.0 141.8 327.8Q128.7 322.5 123.2 310.0Q117.7 297.4 117.7 278.8V271.4Q117.7 233.5 136.7 216.3Q155.8 199.0 192.0 199.0Q229.2 199.0 247.7 216.7Q266.1 234.5 266.1 273.6Q266.1 294.2 261.3 308.1Q256.4 322.0 242.0 328.2Q257.4 336.1 261.9 349.0Q266.4 361.8 266.4 383.5V402.4Q266.4 444.5 249.3 467.5Q232.1 490.5 192.0 490.5ZM192.0 303.9Q207.1 303.9 207.1 276.7Q207.1 267.6 203.9 259.6Q200.7 251.5 192.0 251.5Q183.3 251.5 180.1 259.6Q176.9 267.6 176.9 276.7Q176.9 303.9 192.0 303.9ZM192.0 434.2Q207.5 434.2 207.5 409.1V383.0Q207.5 370.1 204.1 362.8Q200.6 355.5 192.0 355.5Q183.1 355.5 179.9 362.8Q176.6 370.1 176.6 383.0V409.1Q176.6 434.2 192.0 434.2Z',
+  'M189.1 490.0Q171.1 490.0 155.6 483.8Q140.1 477.5 130.5 465.1Q121.0 452.6 121.0 434.2V403.4H175.8V409.2Q175.8 416.4 176.5 423.5Q177.3 430.6 180.3 435.3Q183.3 440.0 190.1 440.0Q199.6 440.0 203.3 434.7Q207.1 429.5 207.1 419.6V362.5Q203.0 369.9 194.9 374.6Q186.8 379.3 175.2 379.3Q151.7 379.3 138.9 369.8Q126.1 360.4 121.3 341.6Q116.4 322.8 116.4 294.7Q116.4 266.2 123.4 244.9Q130.3 223.6 146.6 211.8Q162.9 200.0 190.7 200.0Q220.5 200.0 237.2 210.1Q253.8 220.2 260.7 240.5Q267.6 260.8 267.6 291.4V368.5Q267.6 398.1 265.1 420.7Q262.6 443.4 254.6 458.8Q246.7 474.1 231.0 482.1Q215.3 490.0 189.1 490.0ZM192.0 329.0Q207.1 329.0 207.1 308.8V273.5Q207.1 252.4 192.8 252.4Q182.8 252.4 180.8 260.9Q178.9 269.4 178.9 282.7V305.7Q178.9 329.0 192.0 329.0Z',
+];
+// Los de un equipo que han marcado o han dado un gol, una vez cada uno, los de más goles primero
+function goleadoresLl(j, lado) {
+  const cuantos = (lista, n) => lista.filter(p => nombreCanonico(p.nombre) === n).reduce((s, p) => s + p.cantidad, 0);
+  return [...new Set(j[`jugadores_${lado}`].map(nombreCanonico))]
+    .map(nombre => ({ nombre, goles: cuantos(j.goleadores, nombre), asistencias: cuantos(j.asistentes, nombre) }))
+    .filter(p => p.goles || p.asistencias)
+    .sort((a, b) => b.goles - a.goles || b.asistencias - a.asistencias);
 }
+// Arde solo el que gana. El vídeo se pone cuando le toca (prenderNumeros); mientras, su imagen
+function numeroLl(n, otro) {
+  const cifras = String(n).split('');
+  return `<span class="ll-num ${n >= otro ? 'es-gana' : 'es-pierde'}${cifras.length > 1 ? ' es-dos' : ''}" role="img" aria-label="${n}">${cifras.map(x => `<span class="ll-cif">${n > otro
+    ? `<video data-ll-num="${x}" poster="${RUTA_LL}num-${x}.jpg" muted loop playsinline preload="none"></video>` : ''}<svg viewBox="0 0 384 512" aria-hidden="true"><path d="${CIFRAS_LL[x]}"/></svg></span>`).join('')}</span>`;
+}
+// Los tres con más goles del que gana (con empate, de los dos), el primero en el centro. Sin invitados: no tienen carta
+function cartasResultado(j, verde, negro) {
+  const [v, n] = [j.goles_local, j.goles_visitante];
+  const c = (v === n ? [...verde, ...negro] : v > n ? verde : negro)
+    .map(p => ({ ...p, ficha: STATE.jugadoresBase.find(x => x.nombre === p.nombre) }))
+    .filter(p => p.goles && p.ficha).sort((a, b) => b.goles - a.goles).slice(0, 3);
+  return c.length === 3 ? [c[1], c[0], c[2]] : c;
+}
+function renderJugadoLl(j) {
+  const [v, n] = [j.goles_local, j.goles_visitante], verde = goleadoresLl(j, 'local'), negro = goleadoresLl(j, 'visitante');
+  const lado = (mios, suyos, nombre) => `<span>${numeroLl(mios, suyos)}<span class="ll-anton ll-eq${mios < suyos ? ' ll-p' : ''}">${nombre}</span></span>`;
+  const marca = (que, etiqueta, k) => (k ? icono(que, etiqueta) + (k > 1 ? `<b>${k}</b>` : '') : '');
+  const columna = l => `<span>${l.map(p => `<span class="ll-hizo"><span>${escaparApp(p.nombre)}</span>${marca('gol', 'Goles', p.goles)}${marca('asistencia', 'Asistencias', p.asistencias)}</span>`).join('')}</span>`;
+  const cartas = ajustesEtapa().cartas_resultado ? cartasResultado(j, verde, negro) : [];
+  const goles = k => (k > 3 ? `${icono('gol')}<b>${k}</b>` : icono('gol').repeat(k));
+  const fecha = fechaLargaLl(j.fecha);
+  return `<button class="ll-toca" type="button" ${j.prueba ? 'data-ll-prueba-partido' : abrirPartido(j)}><span class="ll-duelo">${lado(v, n, 'Verde')}${lado(n, v, 'Negro')}</span>
+      <span class="ll-dato">${queEs(j)}, ${fecha.charAt(0).toLowerCase()}${fecha.slice(1)}</span>
+      ${cartas.length ? `<span class="ll-trio${cartas.length === 3 ? ' es-tres' : ''}">${cartas.map(p => `<span><img ${attrsImagen(escaparApp(p.ficha.img || cartaVacia()))} alt="Carta de ${escaparApp(p.nombre)}" width="720" height="823" onerror="this.style.opacity=0"><span class="ll-suyos" role="img" aria-label="${p.goles} ${p.goles === 1 ? 'gol' : 'goles'}">${goles(p.goles)}</span></span>`).join('')}</span>` : ''}
+      ${verde.length || negro.length ? `<span class="ll-hechos">${columna(verde)}${columna(negro)}</span>` : ''}
+      <span class="ll-ver ll-ver--centro">Ver el partido ${FLECHA_LL}</span></button>${videoLl(j)}`;
+}
+
+/* ── Un resultado de prueba (#resultado-prueba, desde el portal) ──
+   Solo para el permiso de Temporada y solo en su pantalla: no se escribe ni se envía nada. Se va al
+   salir de la prueba o al recargar. */
+const HASH_RESULTADO = '#resultado-prueba';
+const PRUEBAS_LL = {   // [nombre, goles, asistencias]
+  '5 - 3': [[['Marcos', 2, 1], ['Nico', 2], ['Fernando', 1], ['Javi', 0, 2], ['Pelayo', 0, 1]], [['Nacho', 2], ['Gonzalo', 1], ['Enzo', 0, 1]]],
+  '3 - 5': [[['Nacho', 2], ['Gonzalo', 1], ['Enzo', 0, 1]], [['Marcos', 2, 1], ['Nico', 2], ['Fernando', 1], ['Javi', 0, 2], ['Pelayo', 0, 1]]],
+  '4 - 4': [[['Marcos', 2], ['Nico', 2], ['Javi', 0, 2]], [['Nacho', 3], ['Gonzalo', 1], ['Enzo', 0, 1]]],
+  '12 - 7': [[['Marcos', 5, 2], ['Nico', 4], ['Fernando', 3, 1], ['Javi', 0, 4]], [['Nacho', 4], ['Gonzalo', 3], ['Enzo', 0, 3]]],
+  '2 - 0': [[['Un invitado', 1], ['Marcos', 1, 1]], [['Nacho', 0]]],
+};
+let resultadoPrueba = null;   // cuál se está viendo
+const pruebaVista = () => (resultadoPrueba && tienePermiso('temporada') ? resultadoPrueba : null);
+function partidoDePrueba(cual) {
+  const [verde, negro] = PRUEBAS_LL[cual], [v, n] = cual.split(' - ').map(Number), todos = [...verde, ...negro];
+  const con = k => todos.filter(p => p[k]).map(p => ({ nombre: p[0], cantidad: p[k] }));
+  return { prueba: true, amistoso: true, fecha: fechaDeHoy(), goles_local: v, goles_visitante: n, jugadores_local: verde.map(p => p[0]), jugadores_visitante: negro.map(p => p[0]),
+    goleadores: con(1), asistentes: con(2), mensaje: '', video_url: null, imagen: null };
+}
+function abrirResultadoPrueba() {
+  const t = TEMPORADAS.find(x => x.tema === 'llamas');
+  if (!t || !tienePermiso('temporada') || !puedeAbrirTemporada(t)) return;
+  history.replaceState(history.state, '', '#inicio');
+  elegirPrueba('5 - 3');
+  if (STATE.season !== t.id) switchSeason(t.id, { tab: 'inicio' });
+  else if (STATE.activeTab !== 'inicio') switchTab('inicio', { animar: false });
+}
+function elegirPrueba(cual) {
+  resultadoPrueba = PRUEBAS_LL[cual] ? cual : null;
+  rerenderPanel('inicio');
+}
+const mandoPrueba = cual => `<div class="ll-prueba"><span>Prueba: solo lo ves tú</span>${Object.keys(PRUEBAS_LL).map(k => `<button type="button" data-ll-prueba="${k}" aria-pressed="${k === cual}">${k}</button>`).join('')}<button type="button" data-ll-prueba="">Salir</button></div>`;
 
 function renderInicioLlamas() {
   const { proximos, jugados, sinResultado } = partidosLlamas();
   const ultimo = jugados[0], falta = sinResultado[0];
+  const prueba = pruebaVista();
   let que;
-  if (proximos.length) que = renderProximoLl(proximos[0]);
+  if (prueba) que = mandoPrueba(prueba) + renderJugadoLl(partidoDePrueba(prueba));
+  else if (proximos.length) que = renderProximoLl(proximos[0]);
   else if (falta && (!ultimo || falta.fecha > ultimo.fecha)) que = renderSinResultadoLl(falta);
   else if (ultimo) que = renderJugadoLl(ultimo);
   else que = '<p class="ll-nota">Aún no se ha jugado ningún partido.</p>';
@@ -324,6 +401,8 @@ async function encenderLl(llama) {
     await Promise.all([prenderLl('llSuelo', `suelo-${llama}`, { arde: .7, apaga: .6 }[llama]), prenderLl('llTit', 'titulo', { arde: 1, apaga: .45 }[llama])]);
     if (!sigue()) return;
   }
+  await prenderNumeros();   // el resultado de Inicio, si lo hay
+  if (!sigue()) return;
   // El de avivar no se ve hasta que se toca: su opacidad la lleva pasoLl
   await traerLl(videoDe(SIGUE_LL[llama]));
   const aviva = elLl('llAviva');
@@ -331,6 +410,35 @@ async function encenderLl(llama) {
   if (aviva.dataset.f !== SIGUE_LL[llama]) { aviva.dataset.f = SIGUE_LL[llama]; aviva.src = videoDe(SIGUE_LL[llama]); }
   if (fuego.calor > 0 && llamasActivas()) tocarVideo(aviva);
   if (fuego.forzada) traerLl(videoDe(`med-${estadoVisto().llama}`));   // el de verdad, para después de la llamarada
+}
+
+// Los números del que gana (el panel de Inicio): después del medallón, el suelo y el título. Se llama
+// al pintar el panel y al encender el fuego, lo que llegue antes
+const numerosLl = () => [...document.querySelectorAll('#panel-inicio [data-ll-num]')];
+async function prenderNumeros() {
+  if (!fuego.llama || quietoLl() || !numerosLl().length) return;
+  await cargarFuegoLl(fuego.llama);
+  await Promise.all(numerosLl().map(async v => {
+    const f = `num-${v.dataset.llNum}`;
+    await traerLl(videoDe(f));
+    if (!v.isConnected || v.dataset.f) return;
+    v.muted = true;
+    v.dataset.f = f;
+    v.src = videoDe(f);
+  }));
+  moverLlamas();
+}
+let ojoNumeros = null, numerosALaVista = false;
+function prepararInicioLl(panel) {
+  relojLlamas();
+  ojoNumeros?.disconnect();
+  ojoNumeros = null;
+  numerosALaVista = false;
+  const duelo = panel.querySelector('.ll-duelo');
+  if (!duelo) return;
+  ojoNumeros = new IntersectionObserver(([e]) => { numerosALaVista = e.isIntersecting; moverLlamas(); });
+  ojoNumeros.observe(duelo);
+  prenderNumeros();
 }
 
 // El suelo en llamas y las chispas van fijos en la pantalla, no en la página
@@ -435,11 +543,12 @@ function moverLlamas() {
   const activa = llamasActivas();
   document.body.classList.toggle('llamas-activas', activa);
   if (quietoLl()) return;
-  const mover = (id, si) => { const v = elLl(id); if (!v?.dataset.f) return; if (si) { if (v.paused) tocarVideo(v); } else v.pause(); };
+  const mover = (cual, si) => { const v = typeof cual === 'string' ? elLl(cual) : cual; if (!v?.dataset.f) return; if (si) { if (v.paused) tocarVideo(v); } else v.pause(); };
   const conTitulo = fuego.llama !== 'brasas';
   mover('llMed', activa && fuego.aLaVista);
   mover('llTit', activa && fuego.aLaVista && conTitulo);
   mover('llSuelo', activa && conTitulo);
+  numerosLl().forEach(v => mover(v, activa && numerosALaVista));
   if (!activa) elLl('llAviva')?.pause();
   if (activa && !fuego.marco) { fuego.ant = performance.now(); fuego.marco = requestAnimationFrame(pasoLl); }
   if (!activa && fuego.marco) { cancelAnimationFrame(fuego.marco); fuego.marco = 0; fuego.c?.clearRect(0, 0, fuego.W, fuego.H); }
@@ -673,6 +782,9 @@ function initLlamas() {
   document.addEventListener('click', e => {
     const ficha = e.target.closest?.('[data-ll-ficha]');
     if (ficha) { abrirFichaCalendario(ficha.dataset.llFicha); return; }
+    const prueba = e.target.closest?.('[data-ll-prueba]');
+    if (prueba) { elegirPrueba(prueba.dataset.llPrueba); return; }
+    if (e.target.closest?.('[data-ll-prueba-partido]')) { if (pruebaVista()) abrirFichaPartido(partidoDePrueba(pruebaVista())); return; }
     if (e.target.closest?.('[data-ll-entrada]')) { abrirEntradaLlamas(); return; }
     const caja = e.target.closest?.('[data-ll-play]')?.closest('[data-ll-video]');
     if (caja) {

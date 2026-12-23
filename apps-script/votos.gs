@@ -838,6 +838,7 @@ const AJUSTES_ETAPA = {
   ver_asistentes: ['no', 'Pestaña Asistentes: si o no'],
   ver_mvp: ['no', 'Pestaña MVP: si o no'],
   cuentan_amistosos: ['si', 'Los amistosos suman en la ficha del jugador, Goleadores y Asistentes: si o no'],
+  cartas_resultado: ['si', 'Cartas de los goleadores en Inicio, con el resultado: si o no'],
 };
 // La carta de cada uno (assets/jugadores/llamas/) y su posición, por su nombre o su alias en la hoja.
 // El tercero: su otro nombre, que pasa a ser su alias (en En llamas se llama como su carta). Vicu es la
