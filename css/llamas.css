@@ -77,6 +77,9 @@ body:not(.llamas-activas) :is(.ll-fondo, .ll-brasas) { visibility: hidden; }
 .ll-rr b { font: 400 30px/1 Anton, sans-serif; }
 .ll-rr i { font-style: normal; color: #6d6864; }
 
+.ll-rr--ami { grid-template-columns: 1fr auto; }
+.ll-grupo { font: 400 20px/1 Anton, sans-serif; text-transform: uppercase; margin: 24px 0 2px; }
+
 /* ── Plantilla ── */
 .ll-cartas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 8px; }
 .tema-llamas .card-wrap__skeleton { filter: none; }
@@ -99,6 +102,8 @@ body:not(.llamas-activas) :is(.ll-fondo, .ll-brasas) { visibility: hidden; }
 .ll-quien { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
 .ll-quien li { display: flex; align-items: center; gap: 5px; min-height: 38px; border-bottom: 1px solid var(--linea); font-weight: 600; }
 .ll-quien span { flex: 1; min-width: 0; }
+.ll-quien small { color: var(--gris); font-size: 11px; font-weight: 400; }
+.ll-foto { display: block; width: calc(100% + 36px); max-width: none; margin: -20px -18px 18px; aspect-ratio: 16/9; object-fit: cover; }
 .ll-quien .icono { width: 16px; height: 16px; }
 .ll-quien b { font-size: 13px; margin-right: 3px; }
 .ll-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }

@@ -3,7 +3,8 @@
    La hoja de la temporada en curso sigue siendo la fuente de la verdad: aquí solo se prepara
    lo que se escribe, y lo escribe el Apps Script (votos.gs: partidosAdmin, guardarPartido,
    borrarPartido, proponerFecha, quitarFecha), que comprueba que eres el admin y el formato.
-   · Convocatoria (En llamas, pestaña Convocatorias): quién va al próximo partido del calendario.
+   · Convocatoria (En llamas, pestaña Convocatorias): quién va al próximo partido del calendario,
+     también invitados (un nombre que no es de la liga). Al registrar ese partido salen los primeros.
    · Fechas propuestas (pestaña Votaciones): con su recuento; proponer una y quitarla.
    · Registrar partido (pestaña Jornadas): Verdes contra Negros con las fotos de las cuentas,
      goles y asistencias con + y −, el resultado sale de los goles (o a mano), imagen a
@@ -100,7 +101,7 @@ function borradorDeFila(j) {
 
 /* ── Las tarjetas ────────────────────────────────────────────────────────── */
 function htmlPartidos() {
-  return (etapaConTema() ? tarjeta('Convocatoria del próximo partido', `${nota('Quién va: sale en la app al tocar el partido. La primera vez vienen marcados los que votaron que sí a esa fecha. No se guarda hasta que pulses Guardar.')}
+  return (etapaConTema() ? tarjeta('Convocatoria del próximo partido', `${nota('Quién va: sale en la app al tocar el partido. La primera vez vienen marcados los que votaron que sí a esa fecha. Un invitado es solo un nombre: no sale en la Plantilla. No se guarda hasta que pulses Guardar.')}
       <div data-pp-convocatoria>Mirando…</div>${salida('convocatoria')}`) : '')
     + tarjeta('Fechas propuestas', `${nota('Las de la pestaña Votaciones: salen como tarjeta en la app para que cada uno diga si puede ir.')}
       <div data-pp-fechas>Mirando…</div>
@@ -121,6 +122,30 @@ function htmlPartidos() {
 /* ── La convocatoria (En llamas) ─────────────────────────────────────────── */
 let convocatoria = null;   // { partidos, jugadores, fecha, van: Set }: lo del servidor y lo marcado
 const marcadosDe = p => new Set(p.guardada ?? p.si);
+// Para comparar nombres: sin tildes, mayúsculas ni adornos (la copa de «De la Mano»)
+const claveSuelta = s => claveJugador(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// El de la liga que se llama así (en la hoja, su alias o su cuenta); null si nadie
+function deLaLiga(nombre) {
+  const k = claveSuelta(nombre);
+  const j = convocatoria.jugadores.find(x => [x.nombre, x.cuenta, ...(x.alias ?? [])].some(n => n && claveSuelta(n) === k));
+  return j?.nombre ?? cuentasPortal().find(c => claveSuelta(c.nombre) === k)?.nombre ?? null;
+}
+const invitadosDe = van => [...van].filter(n => !convocatoria.jugadores.some(j => j.nombre === n));
+// Añade un invitado a los marcados; devuelve qué decir ('' si va bien)
+function convocarInvitado(escrito) {
+  const nombre = String(escrito ?? '').replace(/[,:]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[=+]+/, '').trim().slice(0, 40);
+  if (!nombre) return 'Escribe el nombre del invitado.';
+  const suyo = deLaLiga(nombre);
+  if (suyo) return `«${nombre}» es de la liga (${suyo}): márcalo en la lista o ponle otro nombre al invitado.`;
+  if (invitadosDe(convocatoria.van).some(n => claveSuelta(n) === claveSuelta(nombre))) return `Ya hay un invitado que se llama ${nombre}.`;
+  convocatoria.van.add(nombre);
+  return '';
+}
+// Los convocados de un día, con el nombre de su cuenta (el que se apunta en el partido); null si no hay
+function convocadosDelDia(fecha) {
+  const c = temaEnCurso() && convocatoria?.convocatorias?.find(x => x.fecha === fecha);
+  return c ? c.jugadores.map(n => convocatoria.jugadores.find(j => j.nombre === n)?.cuenta || n) : null;
+}
 async function cargarConvocatoria() {
   const caja = document.querySelector('[data-pp-convocatoria]');
   if (!caja) return;
@@ -129,6 +154,7 @@ async function cargarConvocatoria() {
     const p = r.partidos[0];
     convocatoria = { ...r, fecha: p?.fecha ?? null, van: p ? marcadosDe(p) : new Set() };
     pintarConvocatoria();
+    pintarBanquillo();
   } catch (e) {
     caja.textContent = e.message;
   }
@@ -139,15 +165,20 @@ function pintarConvocatoria() {
   const { partidos, jugadores, fecha, van, calendario } = convocatoria;
   if (!partidos.length) { caja.innerHTML = `<p>${calendario ? 'No hay ningún partido por jugar en el calendario.' : 'No se ha podido leer el calendario.'}</p>`; return; }
   const p = partidos.find(x => x.fecha === fecha);
-  // Los de la hoja y, si alguien se ha escrito a mano en el Excel, también
-  const deFuera = [...marcadosDe(p)].filter(n => !jugadores.some(j => j.nombre === n));
-  const todos = [...jugadores, ...deFuera.map(nombre => ({ nombre, cuenta: '' }))];
+  const invitados = invitadosDe(van);
+  const escrito = caja.querySelector('[data-pp-conv-invitado]')?.value ?? '';   // a medias, no se pierde
   const texto = x => `${fechaCorta(x.fecha)} · ${[x.titulo, x.hora, x.lugar].filter(Boolean).join(' · ')}`;
   caja.innerHTML = `${partidos.length > 1
     ? `<label class="pp-convocatoria__partido">Partido <select data-pp-conv-partido>${partidos.map(x => `<option value="${x.fecha}"${x.fecha === fecha ? ' selected' : ''}>${escaparApp(texto(x))}</option>`).join('')}</select></label>`
     : `<p><b>${escaparApp(texto(p))}</b></p>`}
     <p>Van <b>${van.size}</b>${p.guardada ? '' : ' · sin guardar todavía'}</p>
-    <div class="pp-convocatoria">${todos.map(j => `<button class="pp-chip pp-chip--marca" type="button" data-pp-convocar="${escaparApp(j.nombre)}" aria-pressed="${van.has(j.nombre)}">${avatarDe(j.cuenta || j.nombre)}${escaparApp(j.nombre)}</button>`).join('')}</div>
+    <div class="pp-convocatoria">${jugadores.map(j => `<button class="pp-chip pp-chip--marca" type="button" data-pp-convocar="${escaparApp(j.nombre)}" aria-pressed="${van.has(j.nombre)}">${avatarDe(j.cuenta || j.nombre)}${escaparApp(j.nombre)}</button>`).join('')}
+      ${invitados.map(n => `<button class="pp-chip pp-chip--marca" type="button" data-pp-convocar="${escaparApp(n)}" aria-pressed="true" aria-label="Quitar a ${escaparApp(n)}, invitado">${avatarDe(n)}${escaparApp(n)} <small>Invitado</small></button>`).join('')}</div>
+    <div class="pp-invitado">
+      <input type="text" maxlength="40" placeholder="Invitado (nombre)" value="${escaparApp(escrito)}" data-pp-conv-invitado autocomplete="off">
+      <button class="pa-boton" type="button" data-pp-conv-invitado-anadir>Añadir invitado</button>
+    </div>
+    ${invitados.length ? nota('Toca a un invitado para quitarlo.') : ''}
     <button class="pa-boton pa-boton--principal" type="button" data-pp-conv-guardar>Guardar convocatoria</button>`;
 }
 async function guardarConvocatoria() {
@@ -158,13 +189,23 @@ async function guardarConvocatoria() {
   try {
     const r = await scriptEtapa({ action: 'guardarConvocatoria', fecha, jugadores: lista });
     partidos.find(p => p.fecha === fecha).guardada = lista;
+    convocatoria.convocatorias = [...(convocatoria.convocatorias ?? []).filter(c => c.fecha !== fecha), { fecha, jugadores: lista }];
     pintarConvocatoria();
+    pintarBanquillo();
     s.textContent = r.mensaje;
   } catch (e) {
     s.textContent = e.message;
   }
 }
+function anadirInvitadoConvocatoria() {
+  const campo = document.querySelector('[data-pp-conv-invitado]');
+  const mal = convocarInvitado(campo.value);
+  salidaDe('convocatoria').textContent = mal;
+  if (!mal) { campo.value = ''; pintarConvocatoria(); }
+  document.querySelector('[data-pp-conv-invitado]')?.focus();
+}
 function initConvocatoria() {
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-pp-conv-invitado]')) { e.preventDefault(); anadirInvitadoConvocatoria(); } });
   document.addEventListener('click', e => {
     const chip = e.target.closest('[data-pp-convocar]');
     if (chip) {
@@ -175,6 +216,7 @@ function initConvocatoria() {
       document.querySelector(`[data-pp-convocar="${CSS.escape(n)}"]`)?.focus();
       return;
     }
+    if (e.target.closest('[data-pp-conv-invitado-anadir]')) { anadirInvitadoConvocatoria(); return; }
     if (e.target.closest('[data-pp-conv-guardar]')) guardarConvocatoria();
   });
   document.addEventListener('change', e => {
@@ -247,13 +289,25 @@ function htmlJugador(lado, j) {
     </li>`;
 }
 
+// Los que aún no están en un equipo: primero los convocados de ese día (con sus invitados)
+function htmlBanquillo() {
+  const chip = n => `<button type="button" class="pp-chip" draggable="true" data-pp-chip="${escaparApp(n)}" data-pp-arrastrar="${escaparApp(n)}">${avatarDe(n)}<span>${escaparApp(n)}</span></button>`;
+  const van = convocadosDelDia(borrador.fecha);
+  const libres = [...(van ?? []), ...cuentasPortal().map(c => c.nombre), ...borrador.invitados].filter((n, i, l) => !enEquipo(n) && l.findIndex(x => claveJugador(x) === claveJugador(n)) === i);
+  if (!libres.length) return '<span class="pa-nota">Ya están todos en un equipo.</span>';
+  if (!van) return libres.map(chip).join('');
+  const va = n => van.some(x => claveJugador(x) === claveJugador(n));
+  const [si, no] = [libres.filter(va), libres.filter(n => !va(n))];
+  return si.map(chip).join('') + (no.length ? `<span class="pp-banquillo__resto">No convocados</span>${no.map(chip).join('')}` : '');
+}
+function pintarBanquillo() { const b = document.querySelector('.pp-banquillo'); if (b) b.innerHTML = htmlBanquillo(); }
+
 function pintarFormulario() {
   const caja = document.querySelector('[data-pp-form]');
   if (!caja) return;
   const b = borrador;
   const mensaje = salidaDe('partido')?.innerHTML ?? '';   // lo que se estaba diciendo se queda
   document.querySelector('[data-pp-titulo]').textContent = b.fila ? `Editar partido (${b.amistoso ? 'amistoso' : `Jornada ${b.antes.numero}`} del ${fechaCorta(b.antes.fecha)})` : 'Registrar partido';
-  const libres = [...cuentasPortal().map(c => c.nombre), ...b.invitados].filter((n, i, l) => !enEquipo(n) && l.findIndex(x => claveJugador(x) === claveJugador(n)) === i);
   const equipo = lado => {
     const e = b[lado];
     return `<section class="pp-equipo pp-equipo--${lado}${b.activo === lado ? ' is-activo' : ''}" data-pp-zona="${lado}">
@@ -279,7 +333,7 @@ function pintarFormulario() {
     <h3 class="pp-h3">Jugadores</h3>
     ${nota(`Toca una foto para meterla en los <b>${LADOS[b.activo]}</b> (toca el nombre de un equipo para cambiar), o arrástrala. «C»: capitán.`)}
     <div class="pp-banquillo" data-pp-zona="banquillo">
-      ${libres.map(n => `<button type="button" class="pp-chip" draggable="true" data-pp-chip="${escaparApp(n)}" data-pp-arrastrar="${escaparApp(n)}">${avatarDe(n)}<span>${escaparApp(n)}</span></button>`).join('') || '<span class="pa-nota">Ya están todos en un equipo.</span>'}
+      ${htmlBanquillo()}
     </div>
     <div class="pp-invitado">
       <input type="text" maxlength="40" placeholder="Invitado (nombre)" data-pp-invitado autocomplete="off">
@@ -504,6 +558,7 @@ function entradaPartidos(e) {
     const c = t.dataset.ppCampo;
     borrador[c] = t.value;
     guardarBorrador();
+    if (c === 'fecha') pintarBanquillo();   // los convocados son los de ese día
     if (c === 'goles_local' || c === 'goles_visitante') document.querySelector(`.pp-equipo--${c.slice(6)} .pp-equipo__goles`).textContent = resultado(c.slice(6));
     return;
   }

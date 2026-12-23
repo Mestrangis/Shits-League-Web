@@ -189,16 +189,17 @@ function nombreCanonico(nombre) {
 /* ── Cálculo de estadísticas ─────────────────────────────────────────────── */
 // Jornadas es la única fuente de verdad. Recorremos las jornadas de liga
 // (los amistosos no cuentan para ninguna stat, tampoco PJ) y derivamos
-// las stats de cada jugador.
+// las stats de cada jugador. conAmistosos (En llamas: jugadoresParaFicha): suman también partidos,
+// victorias, empates, derrotas, goles y asistencias, nunca puntos ni MVP.
 // jugadores no registrados (alias desconocido) se ignoran sin romper el cálculo.
-function calcularStats(jugadores, jornadas) {
+function calcularStats(jugadores, jornadas, conAmistosos = false) {
   const stats = {};
   jugadores.forEach(j => {
     stats[j.nombre] = { pj: 0, victorias: 0, empates: 0, derrotas: 0, pts: 0, mvp: 0, goles: 0, asistencias: 0 };
   });
 
-  const p = puntuacionVista();
-  function aplicarResultado(nombres, capitan, resultado) {
+  const deLiga = puntuacionVista();
+  function aplicarResultado(nombres, capitan, resultado, p) {
     nombres.forEach(nombreRaw => {
       const nombre = resolverNombre(nombreRaw);
       const s = nombre && stats[nombre];
@@ -218,7 +219,8 @@ function calcularStats(jugadores, jornadas) {
   }
 
   jornadas.forEach(j => {
-    if (j.amistoso) return; // PJ y el resto de stats solo cuentan en jornadas de liga
+    if (j.amistoso && !(conAmistosos && tieneResultado(j))) return; // PJ y el resto de stats solo cuentan en jornadas de liga
+    const p = j.amistoso ? null : deLiga;
 
     [...j.jugadores_local, ...j.jugadores_visitante].forEach(nombreRaw => {
       const nombre = resolverNombre(nombreRaw);
@@ -231,10 +233,10 @@ function calcularStats(jugadores, jornadas) {
     else if (gl < gv) { resultLocal = 'loss'; resultVisitante = 'win';  }
     else              { resultLocal = 'draw'; resultVisitante = 'draw'; }
 
-    aplicarResultado(j.jugadores_local,     j.capitan_local,     resultLocal);
-    aplicarResultado(j.jugadores_visitante, j.capitan_visitante, resultVisitante);
+    aplicarResultado(j.jugadores_local,     j.capitan_local,     resultLocal,     p);
+    aplicarResultado(j.jugadores_visitante, j.capitan_visitante, resultVisitante, p);
 
-    const mvp = nombreMVP(j);
+    const mvp = j.amistoso ? null : nombreMVP(j);
     if (stats[mvp]) stats[mvp].mvp++;
 
     j.goleadores.forEach(g => { const n = resolverNombre(g.nombre); if (n) stats[n].goles += g.cantidad; });
@@ -450,10 +452,10 @@ function renderTabIfNeeded(name) {
       panel.innerHTML = renderClasificacion(STATE.jugadores);
       break;
     case 'goleadores':
-      panel.innerHTML = renderGoleadores(STATE.jugadores);
+      panel.innerHTML = renderGoleadores(jugadoresParaFicha());
       break;
     case 'asistentes':
-      panel.innerHTML = renderAsistentes(STATE.jugadores);
+      panel.innerHTML = renderAsistentes(jugadoresParaFicha());
       break;
     case 'plantilla':
       panel.innerHTML = renderPlantilla(STATE.jugadores);
@@ -561,7 +563,7 @@ function openModalPartido(jornadaKey, fecha) {
 
 /* ── Modal jugador ───────────────────────────────────────────────────────── */
 function openModalJugador(nombre) {
-  const j = STATE.jugadores.find(x => x.nombre === nombre);
+  const j = jugadoresParaFicha().find(x => x.nombre === nombre);
   if (!j) return;
   const box = document.getElementById('playerModalBox');
   box.innerHTML = buildModalJugador(j);

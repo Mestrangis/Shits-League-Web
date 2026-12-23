@@ -440,6 +440,10 @@ function buildGoleadoresAsistentes(j) {
 }
 
 function buildModalJugador(j) {
+  const st = j.stats;
+  // En En llamas, sin las que están a 0
+  const casillas = [[st.pj, 'Partidos'], [st.victorias, 'Victorias'], [st.empates, 'Empates'], [st.derrotas, 'Derrotas'], [st.goles, 'Goles'],
+    [st.asistencias, 'Asistencias'], [st.mvp, 'MVPs'], ...(puntuacionVista() ? [[st.pts, 'Puntos']] : [])].filter(([n]) => n || !temaVisto());
   return `
     <div class="player-modal__img-wrap">
       <img ${attrsImagen(j.img || cartaVacia())} alt="${j.nombre}" onerror="this.style.opacity='.2'">
@@ -451,16 +455,9 @@ function buildModalJugador(j) {
         <span class="player-modal__rating">${String(j.media).padStart(2, '0')}</span>
         <span>${j.bandera}</span>
       </div>
-      <div class="player-modal__stats">
-        <div class="player-modal__stat"><div class="player-modal__stat-val">${j.stats.pj}</div><div class="player-modal__stat-lbl">Partidos</div></div>
-        <div class="player-modal__stat"><div class="player-modal__stat-val">${j.stats.victorias}</div><div class="player-modal__stat-lbl">Victorias</div></div>
-        <div class="player-modal__stat"><div class="player-modal__stat-val">${j.stats.empates}</div><div class="player-modal__stat-lbl">Empates</div></div>
-        <div class="player-modal__stat"><div class="player-modal__stat-val">${j.stats.derrotas}</div><div class="player-modal__stat-lbl">Derrotas</div></div>
-        <div class="player-modal__stat"><div class="player-modal__stat-val">${j.stats.goles}</div><div class="player-modal__stat-lbl">Goles</div></div>
-        <div class="player-modal__stat"><div class="player-modal__stat-val">${j.stats.asistencias}</div><div class="player-modal__stat-lbl">Asistencias</div></div>
-        <div class="player-modal__stat"><div class="player-modal__stat-val">${j.stats.mvp}</div><div class="player-modal__stat-lbl">MVPs</div></div>
-        ${puntuacionVista() ? `<div class="player-modal__stat"><div class="player-modal__stat-val">${j.stats.pts}</div><div class="player-modal__stat-lbl">Puntos</div></div>` : ''}
-      </div>
+      ${casillas.length ? `<div class="player-modal__stats">${casillas.map(([n, que]) => `
+        <div class="player-modal__stat"><div class="player-modal__stat-val">${n}</div><div class="player-modal__stat-lbl">${que}</div></div>`).join('')}
+      </div>` : ''}
     </div>
   `;
 }

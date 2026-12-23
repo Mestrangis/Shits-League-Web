@@ -226,6 +226,13 @@ test('convocatoria: empieza con los síes de la 24/26 y se guarda en la hoja de 
   assert.equal(JSON.stringify(hojas.Convocatorias), JSON.stringify([['fecha', 'jugadores'], [p.fecha, 'Vicu, De la Mano 🏆']]));
   p = etapa(g, 'etapaAdmin', 'codigo-ana').partidos[0];
   assert.deepEqual(p.guardada, ['Vicu', 'De la Mano 🏆']);
+  // Con un invitado, y sin él después; y las de partidos ya jugados también llegan al portal
+  const guardar = jugadores => etapa(g, 'guardarConvocatoria', 'codigo-ana', { fecha: p.fecha, jugadores });
+  assert.match(guardar(['Vicu', 'Primo de Nacho']).mensaje, /van 2/);
+  assert.deepEqual(etapa(g, 'etapaAdmin', 'codigo-ana').partidos[0].guardada, ['Vicu', 'Primo de Nacho']);
+  assert.equal(guardar(['Vicu']).ok, true);
+  g.fijarEventos([]);
+  assert.deepEqual(etapa(g, 'etapaAdmin', 'codigo-ana').convocatorias, [{ fecha: p.fecha, jugadores: ['Vicu'] }]);
   assert.match(etapa(g, 'guardarConvocatoria', 'codigo-ana', { fecha: '', jugadores: [] }).error, /fecha/);
   // En la 24/26, nunca; y terminada la etapa, tampoco
   assert.match(pedir(g, 'guardarConvocatoria', 'codigo-ana', { fecha: p.fecha, jugadores: ['Vicu'] }).error, /no tiene convocatorias/);
@@ -244,7 +251,13 @@ test('ajustes de la etapa: con el permiso de Temporada, solo los que existen y c
   assert.equal(guardar({ frase: '', dias_arde: '12', ver_mvp: 'si' }).ok, true);
   const a = etapa(g, 'etapaAdmin', 'codigo-marcos').ajustes;
   assert.deepEqual([a.frase, a.dias_arde, a.dias_apaga, a.ver_mvp, a.ver_goleadores], ['', '12', '30', 'si', 'no']);
-  assert.equal(hojas.Ajustes.length, 8, 'en su fila, sin repetir');
+  assert.equal(hojas.Ajustes.length, 9, 'en su fila, sin repetir');
+  // Una hoja de antes de este ajuste: sin la fila es «si», y al guardar se crea
+  hojas.Ajustes.pop();
+  const cuentan = () => etapa(g, 'etapaAdmin', 'codigo-marcos').ajustes.cuentan_amistosos;
+  assert.equal(cuentan(), 'si');
+  assert.equal(guardar({ cuentan_amistosos: 'no' }).ok, true);
+  assert.deepEqual([cuentan(), hojas.Ajustes.length, hojas.Ajustes.at(-1)[0]], ['no', 9, 'cuentan_amistosos']);
 });
 
 test('ningún admin escrito en el script: solo los permisos de Supabase', () => {

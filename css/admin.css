@@ -162,6 +162,8 @@ body { margin: 0; background: var(--pa-fondo); color: var(--pa-texto); font: 15p
 .pp-convocatoria__partido { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 600; font-size: 14px; }
 .pp-chip--marca { cursor: pointer; opacity: .55; }
 .pp-chip--marca[aria-pressed="true"] { opacity: 1; border-color: var(--pa-acento); background: var(--pa-acento); color: #fff; }
+.pp-chip small { font-size: 11px; font-weight: 400; }
+.pp-banquillo__resto { flex: 0 0 100%; font-size: 12px; color: var(--pa-suave); }
 .pp-invitado { display: flex; gap: 8px; margin: 8px 0 12px; }
 .pp-invitado input { flex: 0 1 220px; }
 

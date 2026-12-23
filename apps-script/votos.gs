@@ -837,6 +837,7 @@ const AJUSTES_ETAPA = {
   ver_goleadores: ['no', 'Pestaña Goleadores: si o no'],
   ver_asistentes: ['no', 'Pestaña Asistentes: si o no'],
   ver_mvp: ['no', 'Pestaña MVP: si o no'],
+  cuentan_amistosos: ['si', 'Los amistosos suman en la ficha del jugador, Goleadores y Asistentes: si o no'],
 };
 // La carta de cada uno (assets/jugadores/llamas/) y su posición, por su nombre o su alias en la hoja.
 // El tercero: su otro nombre, que pasa a ser su alias (en En llamas se llama como su carta). Vicu es la
@@ -910,8 +911,10 @@ function etapaAdmin(body) {
   const escrito = Object.fromEntries(filas(libro, 'Ajustes').map(f => [f.clave, f.valor]));
   return {
     ok: true, calendario: !!eventos, partidos,
-    jugadores: jugadores.map(p => ({ nombre: p.nombre, cuenta: login(p.nombre) || '' })),
-    ajustes: Object.fromEntries(Object.keys(AJUSTES_ETAPA).map(k => [k, escrito[k] ?? (k === 'frase' ? '' : AJUSTES_ETAPA[k][0])])),
+    jugadores: jugadores.map(p => ({ nombre: p.nombre, cuenta: login(p.nombre) || '', alias: listaNombres(p.alias) })),
+    // Todas, también las de partidos ya jugados: para registrarlos con sus convocados
+    convocatorias: convocatorias.map(c => ({ fecha: c.fecha, jugadores: c.jugadores.map(deHoja) })),
+    ajustes: Object.fromEntries(Object.keys(AJUSTES_ETAPA).map(k => [k, k === 'frase' ? escrito[k] ?? '' : escrito[k] || AJUSTES_ETAPA[k][0]])),
   };
 }
 

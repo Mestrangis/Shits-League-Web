@@ -1,5 +1,5 @@
 // El agujero de «???» con En llamas en curso: qué botones salen en cada caso, que «Ir a En llamas»
-// acaba en el Inicio de En llamas, y quién ve «Volver a ver la entrada» en Inicio.
+// acaba en el Inicio de En llamas, y que «Volver a ver la entrada» sale siempre en Inicio.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -64,10 +64,8 @@ test('«Ir a En llamas»: empieza sola con ese mismo agujero y se acaba en el In
   }
 });
 
-test('«Volver a ver la entrada» en Inicio: solo con el permiso de Temporada y antes de activarla', () => {
+test('«Volver a ver la entrada» en Inicio: para todos, antes y después de activarla', () => {
   const sale = o => cargar(o).ev('renderInicioLlamas()').includes('data-ll-entrada');
-  assert.equal(sale({ enCurso: '24-26', season: '00-01', permisos: ['temporada'] }), true);
-  assert.equal(sale({ enCurso: '24-26', season: '00-01', permisos: ['partidos'] }), false);
-  assert.equal(sale({ permisos: ['temporada'] }), false, 'activada: tampoco el admin');
-  assert.equal(sale({}), false);
+  assert.equal(sale({ enCurso: '24-26', season: '00-01' }), true);
+  assert.equal(sale({}), true);
 });

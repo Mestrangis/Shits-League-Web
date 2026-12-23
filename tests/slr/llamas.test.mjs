@@ -47,8 +47,9 @@ test('el estado y su línea, según los días hasta el partido más cercano, jug
 test('ajustes de la etapa: lo escrito en la hoja, y lo que falta o no vale, por defecto', () => {
   const a = cargar();
   const leer = filas => a.ev(`JSON.stringify(leerAjustesEtapa(${JSON.stringify(filas)}))`);
-  assert.deepEqual(JSON.parse(leer([])), { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false });
+  assert.deepEqual(JSON.parse(leer([])), { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true });
   const r = JSON.parse(leer([{ clave: 'Frase ', valor: ' Hola ' }, { clave: 'dias_arde', valor: 'x' }, { clave: 'dias_apaga', valor: '20' }, { clave: 'ver_mvp', valor: 'Sí' }, { clave: 'ver_goleadores', valor: 'no' }]));
+  assert.deepEqual(['no', 'si', ''].map(valor => JSON.parse(leer([{ clave: 'cuentan_amistosos', valor }])).cuentan_amistosos), [false, true, true]);
   assert.deepEqual([r.frase, r.dias_arde, r.dias_apaga, r.ver_mvp, r.ver_goleadores], ['Hola', 10, 20, true, false]);
 });
 
@@ -156,4 +157,99 @@ test('mientras carga, tocar no empieza la entrada', async () => {
   t.empezar(); t.empezar();
   assert.equal(veces, 1);
   assert.deepEqual(dichos, [true, false], '«Cargando» y después «Toca el vacío»');
+});
+
+/* ── Amistosos, ceros, ficha del partido y Resumen ── */
+const partido = d => ({ numero: '', goles_local: 2, goles_visitante: 1, jugadores_local: ['Hugo', 'Primo'], capitan_local: '', jugadores_visitante: ['Nacho'], capitan_visitante: 'Nacho',
+  goleadores: [{ nombre: 'Hugo', cantidad: 2 }, { nombre: 'Primo', cantidad: 3 }], asistentes: [{ nombre: 'Nacho', cantidad: 1 }], mensaje: '', video_url: null, imagen: null, mvp: '', local: 'Verdes', visitante: 'Negros', con_resultado: true, amistoso: true, fecha: '2026-12-27', ...d });
+function conPartidos(o, jornadas, ajustesEtapa = []) {
+  const a = cargar(o);
+  const jug = nombre => ({ nombre, alias: nombre === 'Junquera' ? ['Hugo'] : [], media: 0, bandera: '', pos: 'DC', img: '' });
+  a.poner({ jugadoresBase: ['Junquera', 'Nacho', 'Luis'].map(jug), jornadas, ajustesEtapa, mvps: [] });
+  a.ev('var escaparApp = String; STATE.alias = construirAlias(STATE.jugadoresBase); STATE.jugadores = calcularStats(STATE.jugadoresBase, STATE.jornadas)');
+  const st = (lista, n) => JSON.parse(a.ev(`JSON.stringify(${lista}.find(j => j.nombre === '${n}').stats)`));
+  return { ...a, st };
+}
+const CERO = { pj: 0, victorias: 0, empates: 0, derrotas: 0, pts: 0, mvp: 0, goles: 0, asistencias: 0 };
+
+test('los amistosos suman en la ficha, Goleadores y Asistentes, pero no en la clasificación ni en los puntos', () => {
+  const lista = [partido(), partido({ fecha: '2026-12-28', con_resultado: false })];
+  const a = conPartidos({}, lista);
+  assert.deepEqual(a.st('jugadoresParaFicha()', 'Junquera'), { ...CERO, pj: 1, victorias: 1, goles: 2 });
+  assert.deepEqual(a.st('jugadoresParaFicha()', 'Nacho'), { ...CERO, pj: 1, derrotas: 1, asistencias: 1 });
+  assert.deepEqual(a.st('STATE.jugadores', 'Junquera'), CERO, 'la clasificación');
+  assert.doesNotMatch(a.ev('renderClasificacion(STATE.jugadores)'), /[1-9] PJ/);
+  assert.match(a.ev('renderGoleadores(jugadoresParaFicha())'), /Junquera/);
+  const no = conPartidos({}, lista, [{ clave: 'cuentan_amistosos', valor: 'no' }]);
+  assert.deepEqual(no.st('jugadoresParaFicha()', 'Junquera'), CERO, 'apagado en el portal');
+  // Con puntos, los del amistoso no suman
+  const conPuntos = conPartidos({ season: '24-26' }, [partido({ amistoso: false, numero: '1' }), partido({ fecha: '2026-12-28' })]);
+  const s = JSON.parse(conPuntos.ev(`JSON.stringify([false, true].map(x => calcularStats(STATE.jugadoresBase, STATE.jornadas, x)[0].stats))`));
+  assert.deepEqual([s[0].pj, s[1].pj], [1, 2]);
+  assert.ok(s[0].pts > 0 && s[0].pts === s[1].pts);
+});
+
+test('la ficha del jugador: sin ceros en En llamas; en la 24/26, como siempre', () => {
+  const casillas = (a, n, lista = 'jugadoresParaFicha()') => [...a.ev(`buildModalJugador(${lista}.find(j => j.nombre === '${n}'))`).matchAll(/stat-val">(\d+)<\/div><div class="player-modal__stat-lbl">([^<]+)/g)].map(m => `${m[2]} ${m[1]}`);
+  const a = conPartidos({}, [partido()]);
+  assert.deepEqual(casillas(a, 'Junquera'), ['Partidos 1', 'Victorias 1', 'Goles 2']);
+  assert.deepEqual(casillas(a, 'Luis'), []);
+  const vacia = a.ev(`buildModalJugador(jugadoresParaFicha().find(j => j.nombre === 'Luis'))`);
+  assert.doesNotMatch(vacia, /player-modal__stats/, 'sin hueco');
+  assert.match(vacia, /player-modal__rating">00</);
+  for (const enCurso of ['24-26', '00-01']) {
+    const v = conPartidos({ enCurso, season: '24-26' }, [partido()]);
+    assert.deepEqual(casillas(v, 'Junquera'), ['Partidos', 'Victorias', 'Empates', 'Derrotas', 'Goles', 'Asistencias', 'MVPs', 'Puntos'].map(x => `${x} 0`));
+    assert.match(v.ev('renderResumen(STATE.jugadores, STATE.jornadas)'), /AMISTOSOS/);
+  }
+});
+
+test('la ventana del partido: foto solo si la hay, el orden y los invitados', () => {
+  const ficha = j => { const a = conPartidos({}, [j]); a.ev('var sale; abrirFichaLl = h => { sale = h; }; abrirFichaPartido(STATE.jornadas[0])'); return a.ev('sale'); };
+  const h = ficha(partido({ imagen: 'https://x/foto.jpg', mensaje: 'Buen partido', video_url: 'https://youtu.be/abcdefghijk' }));
+  const sitios = ['ll-foto', 'll-fm', 'll-dos', 'Buen partido', 'll-video'].map(x => h.indexOf(x));
+  assert.ok(sitios[0] >= 0 && sitios.every((x, i) => !i || x > sitios[i - 1]), sitios.join());
+  assert.match(h, /Primo <small>Invitado/);
+  assert.equal(h.match(/Invitado/g).length, 1, 'Hugo es Junquera, por su alias');
+  assert.doesNotMatch(ficha(partido()), /ll-foto|<img class="ll/);
+});
+
+test('el Resumen: oficiales y debajo amistosos; un grupo vacío no sale', () => {
+  const grupos = l => [...conPartidos({}, l).ev('renderResumen(STATE.jugadores, STATE.jornadas)').matchAll(/ll-grupo">([^<]+)/g)].map(m => m[1]);
+  const liga = partido({ amistoso: false, numero: '1', fecha: '2026-12-20' });
+  assert.deepEqual(grupos([partido(), liga]), ['Partidos oficiales', 'Amistosos']);
+  assert.deepEqual(grupos([partido()]), ['Amistosos']);
+  assert.deepEqual(grupos([liga]), ['Partidos oficiales']);
+  assert.deepEqual(grupos([]), []);
+});
+
+/* ── El portal: los invitados ── */
+test('invitados en el portal: añadir, quitar, nombre repetido y el banquillo de ese día', () => {
+  let tema = 'llamas';
+  const caja = { innerHTML: '', querySelector: () => null };
+  const ctx = vm.createContext({ console, Intl, nota: String, document: { querySelector: q => (q === '[data-pp-convocatoria]' ? caja : null), addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} },
+    temaEnCurso: () => tema, escaparApp: String, listaCuentasPanel: () => ['Hugo', 'Víctor', 'Nacho'].map(nombre => ({ nombre })) });
+  vm.runInContext(raiz('js/admin-partidos.js'), ctx);
+  const ev = c => vm.runInContext(c, ctx);
+  ev(`convocatoria = { jugadores: [{ nombre: 'Junquera 🏆', cuenta: 'Hugo', alias: ['Hugo'] }, { nombre: 'Vicu', cuenta: 'Víctor', alias: [] }], van: new Set(['Vicu']),
+    convocatorias: [{ fecha: '2026-12-27', jugadores: ['Vicu', 'Primo'] }] }; borrador = { ...borradorNuevo(), fecha: '2026-12-27' }`);
+  for (const n of ['junquera', 'HUGO', 'victor', 'Vicu', 'Nacho']) assert.match(ev(`convocarInvitado('${n}')`), /es de la liga/, n);
+  assert.equal(ev(`convocarInvitado('  Primo,  de Luis ')`), '');
+  assert.match(ev(`convocarInvitado('primo de luis')`), /Ya hay un invitado/);
+  assert.match(ev(`convocarInvitado(' ')`), /Escribe/);
+  assert.equal(ev('[...convocatoria.van].join("|")'), 'Vicu|Primo de Luis');
+  ev(`Object.assign(convocatoria, { calendario: true, fecha: '2026-12-27', partidos: [{ fecha: '2026-12-27', titulo: 'Amistoso', guardada: null, si: [] }] }); pintarConvocatoria()`);
+  assert.match(caja.innerHTML, /Van <b>2<\/b>/);
+  assert.match(caja.innerHTML, /data-pp-convocar="Primo de Luis"[^>]*>.*Primo de Luis <small>Invitado/);
+  ev(`convocatoria.van.delete('Primo de Luis'); pintarConvocatoria()`);
+  assert.doesNotMatch(caja.innerHTML, /Primo de Luis/);
+  assert.equal(ev('invitadosDe(convocatoria.van).length'), 0);
+  const chips = () => [...ev('htmlBanquillo()').matchAll(/data-pp-chip="([^"]+)"|(No convocados)/g)].map(m => m[1] ?? m[2]);
+  assert.deepEqual(chips(), ['Víctor', 'Primo', 'No convocados', 'Hugo', 'Nacho'], 'con el nombre de su cuenta');
+  ev(`mover('Primo', 'local')`);
+  assert.ok(!chips().includes('Primo'));
+  ev(`borrador.fecha = '2026-12-28'`);
+  assert.deepEqual(chips(), ['Hugo', 'Víctor', 'Nacho'], 'otro día: los de siempre');
+  tema = null; ev(`borrador.fecha = '2026-12-27'`);
+  assert.deepEqual(chips(), ['Hugo', 'Víctor', 'Nacho'], 'con la 24/26 en curso, nada');
 });

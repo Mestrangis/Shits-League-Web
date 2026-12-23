@@ -78,6 +78,26 @@ export function montarTransicion(capa, op) {
     capa.dataset.golpe = golpe.toFixed(2);
     sonando = true;
   }
+  // Mientras el agujero se aleja: una aspiración que sube, hasta el silencio de antes de la explosión. No lleva archivo
+  function aspirar() {
+    if (!ctx || ctx.state === 'closed') return;
+    const t0 = ctx.currentTime + .02, dur = COLAPSO / 1000, fin = t0 + dur;
+    const sale = ctx.createGain();
+    sale.gain.setValueAtTime(.8, t0); sale.gain.setValueAtTime(.8, fin - .03); sale.gain.linearRampToValueAtTime(0, fin);
+    sale.connect(ctx.destination);
+    const ruido = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate), d = ruido.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const aire = ctx.createBufferSource(), filtro = ctx.createBiquadFilter(), ga = ctx.createGain();
+    aire.buffer = ruido; filtro.type = 'bandpass'; filtro.Q.value = 1.6;
+    filtro.frequency.setValueAtTime(180, t0); filtro.frequency.exponentialRampToValueAtTime(2600, fin);
+    ga.gain.setValueAtTime(.01, t0); ga.gain.exponentialRampToValueAtTime(.5, fin);
+    aire.connect(filtro); filtro.connect(ga); ga.connect(sale);
+    const tono = ctx.createOscillator(), gt = ctx.createGain();
+    tono.frequency.setValueAtTime(48, t0); tono.frequency.exponentialRampToValueAtTime(210, fin);
+    gt.gain.setValueAtTime(.02, t0); gt.gain.exponentialRampToValueAtTime(.32, fin);
+    tono.connect(gt); gt.connect(sale);
+    aire.start(t0); aire.stop(fin); tono.start(t0); tono.stop(fin);
+  }
   let sonando = false;
 
   function acabar() { if (vivo) op.alAcabar?.(); }
@@ -99,6 +119,7 @@ export function montarTransicion(capa, op) {
     else colapsar();
   }
   function colapsar() {
+    aspirar();
     sonar();
     capa.classList.add('es-colapso');
     ag.alejar(COLAPSO);

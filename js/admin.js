@@ -250,6 +250,9 @@ async function pintarAjustesEtapa() {
         <fieldset class="pa-radios"><legend>Pestañas encendidas <span class="pa-opcional">(Inicio, Resumen y Plantilla, siempre)</span></legend>
           ${VER_ETAPA.map(([k, titulo]) => `<label><input type="checkbox" name="${k}"${/^s[ií]$/i.test(a[k]) ? ' checked' : ''}> ${titulo}</label>`).join('')}
         </fieldset>
+        <fieldset class="pa-radios"><legend>Amistosos <span class="pa-opcional">(en la clasificación y los puntos no cuentan nunca)</span></legend>
+          <label><input type="checkbox" name="cuentan_amistosos"${/^s[ií]$/i.test(a.cuentan_amistosos) ? ' checked' : ''}> Suman en la ficha del jugador, Goleadores y Asistentes</label>
+        </fieldset>
         <button class="pa-boton pa-boton--principal" type="submit">Guardar</button>
       </form>`;
   } catch (e) {
@@ -263,7 +266,7 @@ async function guardarAjustesDeEtapa(form) {
   s.textContent = 'Guardando…';
   try {
     const r = await scriptEtapa({ action: 'guardarAjustesEtapa', ajustes: { frase: campo('frase').value, dias_arde: campo('dias_arde').value, dias_apaga: campo('dias_apaga').value,
-      ...Object.fromEntries(VER_ETAPA.map(([k]) => [k, campo(k).checked ? 'si' : 'no'])) } });
+      ...Object.fromEntries([...VER_ETAPA, ['cuentan_amistosos']].map(([k]) => [k, campo(k).checked ? 'si' : 'no'])) } });
     s.textContent = r.mensaje;
   } catch (e) {
     s.textContent = e.message;

@@ -7,15 +7,14 @@
    · Resumen y Plantilla con su dibujo, y la ficha de un partido (la misma en Inicio y Resumen).
    · La entrada del agujero negro (js/llamas-transicion.js): una vez por dispositivo, la primera
      vez que se abre la app con la etapa en curso. Se repite desde el agujero de «???», con la
-     votación cerrada («Ir a En llamas», js/agujero-app.js). Antes de activarla, el admin tiene un
-     botón al final de Inicio.
+     votación cerrada («Ir a En llamas», js/agujero-app.js), y con el botón del final de Inicio.
    Lo que maneja el admin (la frase, los días, las pestañas y la convocatoria) está en las
    pestañas Ajustes y Convocatorias de la hoja de la etapa; se cambia en el portal o en el Excel.
    El dibujo, los textos y los tiempos son del chat de diseño: se copian tal cual.
 ═══════════════════════════════════════════════ */
 
 /* ── Lo que se ajusta desde el portal ────────────────────────────────────── */
-const AJUSTES_ETAPA_DEFECTO = { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false };
+const AJUSTES_ETAPA_DEFECTO = { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true };
 
 // filas: las de la pestaña Ajustes, [{ clave, valor }]. Lo que falta o no vale, lo de por defecto
 function leerAjustesEtapa(filas) {
@@ -24,10 +23,14 @@ function leerAjustesEtapa(filas) {
   if (escrito.frase) a.frase = escrito.frase;
   for (const k of ['dias_arde', 'dias_apaga']) { const n = Number(escrito[k]); if (escrito[k] && Number.isInteger(n) && n > 0) a[k] = n; }
   if (a.dias_apaga < a.dias_arde) a.dias_apaga = a.dias_arde;
-  for (const k of Object.keys(a)) if (k.startsWith('ver_') && escrito[k]) a[k] = /^(s[ií]|true|verdadero|1|x)$/i.test(escrito[k]);
+  for (const k of Object.keys(a)) if (/^(ver|cuentan)_/.test(k) && escrito[k]) a[k] = /^(s[ií]|true|verdadero|1|x)$/i.test(escrito[k]);
   return a;
 }
 const ajustesEtapa = () => leerAjustesEtapa(STATE.ajustesEtapa);
+// Para la ficha del jugador, Goleadores y Asistentes: en la etapa, también con los amistosos (si el
+// ajuste lo dice). La clasificación y los puntos usan siempre STATE.jugadores, sin ellos
+const jugadoresParaFicha = () => (temaVisto() && ajustesEtapa().cuentan_amistosos
+  ? calcularStats(STATE.jugadoresBase, STATE.jornadas, true) : STATE.jugadores);
 
 // Inicio, Resumen y Plantilla; Partidos si hay alguna fecha que votar; el resto, las encendidas
 function tabsLlamas() {
@@ -106,6 +109,10 @@ function convocadosDe(fecha) {
   return c ? c.jugadores.map(nombreCanonico) : [];
 }
 
+// Alguien que no es de la liga: no está en Jugadores, ni por su alias
+const esInvitado = n => STATE.jugadoresBase.length > 0 && !resolverNombre(n);
+const nombreFichaLl = n => `<span>${escaparApp(n)}${esInvitado(n) ? ' <small>Invitado</small>' : ''}</span>`;
+
 // El día en grande. Los nombres más largos que «Domingo», un poco más pequeños, para que quepan
 function diaGrande(fecha) {
   const p = partesFecha(fecha), k = Math.min(1, 7 / p.semana.length);
@@ -155,10 +162,8 @@ function renderInicioLlamas() {
   else if (falta && (!ultimo || falta.fecha > ultimo.fecha)) que = renderSinResultadoLl(falta);
   else if (ultimo) que = renderJugadoLl(ultimo);
   else que = '<p class="ll-nota">Aún no se ha jugado ningún partido.</p>';
-  return `<div class="ll-inicio">${que}${entradaDePrueba() ? '<button class="ll-otra-vez" type="button" data-ll-entrada>Volver a ver la entrada</button>' : ''}</div>`;
+  return `<div class="ll-inicio">${que}<button class="ll-otra-vez" type="button" data-ll-entrada>Volver a ver la entrada</button></div>`;
 }
-// Solo el admin de Temporada, y solo mientras la etapa no está en curso
-const entradaDePrueba = () => tienePermiso('temporada') && modoTemporada(temporadaPorId(STATE.season)) === 'proxima';
 
 // La cuenta atrás. Al acabar la hora del partido, Inicio cambia solo
 let relojLl = 0;
@@ -185,10 +190,12 @@ function renderResumenLlamas(casillas) {
   const pierde = (a, b, n) => (a < b ? `<i>${n}</i>` : n);
   const fila = j => {
     const f = partesFecha(j.fecha), [v, n] = [j.goles_local, j.goles_visitante];
-    return `<button class="ll-rr" type="button" ${abrirPartido(j)}><span><b>${j.amistoso ? 'Ami' : `J${j.numero ?? ''}`}</b></span><span>Verde - Negro<small>${f.dia} ${f.corto} ${j.fecha.slice(0, 4)}</small></span><b>${pierde(v, n, v)} ${pierde(n, v, n)}</b></button>`;
+    return `<button class="ll-rr${j.amistoso ? ' ll-rr--ami' : ''}" type="button" ${abrirPartido(j)}>${j.amistoso ? '' : `<span><b>J${j.numero ?? ''}</b></span>`}<span>Verde - Negro<small>${f.dia} ${f.corto} ${j.fecha.slice(0, 4)}</small></span><b>${pierde(v, n, v)} ${pierde(n, v, n)}</b></button>`;
   };
+  const grupo = (titulo, l) => (l.length ? `<h3 class="ll-grupo">${titulo}</h3><div>${l.map(fila).join('')}</div>` : '');
   return `<h2 class="ll-h2">Resumen</h2>${casillas ? `<div class="stat-tiles">${casillas}</div>` : ''}
-    <div>${jugados.length ? jugados.map(fila).join('') : '<p class="ll-nota">Aún no se ha jugado ningún partido.</p>'}</div>`;
+    ${jugados.length ? grupo('Partidos oficiales', jugados.filter(j => !j.amistoso)) + grupo('Amistosos', jugados.filter(j => j.amistoso))
+      : '<p class="ll-nota">Aún no se ha jugado ningún partido.</p>'}`;
 }
 
 /* ── La ficha de un partido: la misma desde Inicio y desde Resumen ───────── */
@@ -205,6 +212,7 @@ function abrirFichaLl(html, etiqueta) {
   d.setAttribute('aria-label', etiqueta);
   d.innerHTML = `<div>${html}</div>`;
   if (!d.open) d.showModal();
+  ajustarImagenes(d);
   d.scrollTop = 0;
 }
 const cabezaFicha = t => `<div class="ll-cab"><div class="ll-anton">${t}</div><button class="ll-x" type="button" aria-label="Cerrar"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16" stroke="currentColor" stroke-width="2.600"/></svg></button></div>`;
@@ -217,15 +225,16 @@ function abrirFichaCalendario(fecha) {
   if (!p) return;
   const f = partesFecha(fecha), van = convocadosDe(fecha);
   abrirFichaLl(`${cabezaFicha(`${f.semana} ${f.dia} ${f.corto}`)}<p>${datosLl(p)}</p>${van.length
-    ? `<h3>Van ${van.length}</h3>${quienLl(van.map(n => `<li><span>${escaparApp(n)}</span></li>`))}`
+    ? `<h3>Van ${van.length}</h3>${quienLl(van.map(n => `<li>${nombreFichaLl(n)}</li>`))}`
     : '<p class="ll-nota">Aún no hay convocatoria.</p>'}`, 'Ficha del partido');
 }
 
 function abrirFichaPartido(j) {
   const cuantos = (lista, n) => lista.filter(p => nombreCanonico(p.nombre) === n).reduce((s, p) => s + p.cantidad, 0);
   const marca = (que, etiqueta, n) => (n ? icono(que, etiqueta) + (n > 1 ? `<b>${n}</b>` : '') : '');
-  const equipo = l => quienLl(l.map(nombreCanonico).map(n => `<li><span>${escaparApp(n)}</span>${marca('gol', 'Goles', cuantos(j.goleadores, n))}${marca('asistencia', 'Asistencias', cuantos(j.asistentes, n))}</li>`));
-  abrirFichaLl(`${cabezaFicha(queEs(j))}<p>${fechaLargaLl(j.fecha)}</p>${marcadorLl(j, 'll-fm')}
+  const equipo = l => quienLl(l.map(nombreCanonico).map(n => `<li>${nombreFichaLl(n)}${marca('gol', 'Goles', cuantos(j.goleadores, n))}${marca('asistencia', 'Asistencias', cuantos(j.asistentes, n))}</li>`));
+  const foto = j.imagen ? `<img class="ll-foto" ${attrsImagen(escaparApp(j.imagen), 'c_fill,ar_16:9,')} alt="Foto del partido" onerror="this.remove()">` : '';
+  abrirFichaLl(`${foto}${cabezaFicha(queEs(j))}<p>${fechaLargaLl(j.fecha)}</p>${marcadorLl(j, 'll-fm')}
     <div class="ll-dos"><div><h3>Verde</h3>${equipo(j.jugadores_local)}</div><div><h3>Negro</h3>${equipo(j.jugadores_visitante)}</div></div>
     ${j.mensaje ? `<p class="ll-nota">${fmtMsg(escaparApp(j.mensaje))}</p>` : ''}${videoLl(j)}`, 'Ficha del partido');
 }
@@ -664,7 +673,7 @@ function initLlamas() {
   document.addEventListener('click', e => {
     const ficha = e.target.closest?.('[data-ll-ficha]');
     if (ficha) { abrirFichaCalendario(ficha.dataset.llFicha); return; }
-    if (e.target.closest?.('[data-ll-entrada]')) { if (entradaDePrueba()) abrirEntradaLlamas(); return; }
+    if (e.target.closest?.('[data-ll-entrada]')) { abrirEntradaLlamas(); return; }
     const caja = e.target.closest?.('[data-ll-play]')?.closest('[data-ll-video]');
     if (caja) {
       caja.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${caja.dataset.llVideo}?autoplay=1&rel=0&playsinline=1"
