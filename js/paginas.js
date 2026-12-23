@@ -127,6 +127,7 @@ const TABS_CON_SCROLL = !!window.CSS?.supports?.('timeline-scope', '--x') && CSS
 function pintarTabsEn(y) {
   const nav = document.getElementById('tabs');
   nav.classList.remove('tabs--con-scroll');
+  nav.classList.toggle('tabs--suelta', y > 40);   // aún no ha llegado arriba: En llamas la deja transparente
   nav.style.transform = `translate3d(0,${y}px,0)`;
 }
 function pintarTabs() {

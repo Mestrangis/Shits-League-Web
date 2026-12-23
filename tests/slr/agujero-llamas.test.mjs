@@ -19,7 +19,7 @@ function cargar({ enCurso = '00-01', season = enCurso, fase = 'cerrada', recuent
     escaparApp: s => String(s), getSessionPlayer: () => 'Marcos', rushAccesoGuardado: () => false, votacionesFuturas: () => [],
     tienePermiso: p => permisos.includes(p),
   });
-  for (const f of ['ajustes.js', 'js/lector-ajustes.js', 'js/temporadas.js', 'js/llamas.js', 'js/agujero-app.js']) vm.runInContext(raiz(f), ctx);
+  for (const f of ['ajustes.js', 'js/lector-ajustes.js', 'js/temporadas.js', 'js/lienzo-video.js', 'js/llamas.js', 'js/agujero-app.js']) vm.runInContext(raiz(f), ctx);
   return { ctx, ev: c => vm.runInContext(c, ctx) };
 }
 // Lo que se le pide al agujero: los dos botones, el resultado y la vuelta

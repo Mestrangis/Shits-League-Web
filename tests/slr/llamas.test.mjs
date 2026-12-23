@@ -16,7 +16,7 @@ function cargar({ enCurso = '00-01', season = enCurso } = {}) {
     window: { matchMedia: () => ({ matches: false }), addEventListener() {} }, navigator: {},
     location: { hash: '' }, history: { replaceState() {} },
   });
-  for (const f of ['ajustes.js', 'js/lector-ajustes.js', 'js/cuentas.js', 'js/temporadas.js', 'js/ui.js', 'js/sheets.js', 'js/session.js', 'js/votacion.js', 'js/mvp.js', 'js/inicio.js', 'js/paginas.js', 'js/llamas.js', 'js/app.js']) vm.runInContext(raiz(f), ctx);
+  for (const f of ['ajustes.js', 'js/lector-ajustes.js', 'js/cuentas.js', 'js/temporadas.js', 'js/ui.js', 'js/sheets.js', 'js/session.js', 'js/votacion.js', 'js/mvp.js', 'js/inicio.js', 'js/paginas.js', 'js/lienzo-video.js', 'js/llamas.js', 'js/app.js']) vm.runInContext(raiz(f), ctx);
   vm.runInContext(`STATE.season = '${season}'; var rushAccesoGuardado = () => null;`, ctx);
   return { ev: c => vm.runInContext(c, ctx), poner(d) { ctx.__d = d; vm.runInContext('Object.assign(STATE, __d)', ctx); } };
 }

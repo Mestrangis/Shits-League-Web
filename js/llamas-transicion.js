@@ -18,7 +18,8 @@ const COLAPSO = 2100, SILENCIO = 520, REVELAR = 420, FIN = 2900;
 // El vídeo y el sonido, cargándose (lista: cuando están los dos). Lo usa una sola transición; si al final no hay
 // ninguna, soltar(). traer(ruta): baja el vídeo entero antes de ponerlo (opcional): el iPhone no lo carga hasta el play
 export function prepararTransicion({ video, sonido, traer }) {
-  const bum = document.createElement('video');
+  // Con ratón, pintado en un lienzo (js/lienzo-video.js): sin el botón que pone Opera sobre los vídeos
+  const bum = typeof conLienzo === 'function' && conLienzo() ? lienzoDeVideo(document.createElement('canvas')) : document.createElement('video');
   bum.className = 'lt-bum'; bum.muted = true; bum.playsInline = true; bum.preload = 'auto';
   let puesto = false;
   const p = { bum, ctx: null, pista: null, carga: Promise.resolve(), lista: null,

@@ -171,7 +171,7 @@ function goleadoresLl(j, lado) {
 function numeroLl(n, otro) {
   const cifras = String(n).split('');
   return `<span class="ll-num ${n >= otro ? 'es-gana' : 'es-pierde'}${cifras.length > 1 ? ' es-dos' : ''}" role="img" aria-label="${n}">${cifras.map(x => `<span class="ll-cif">${n > otro
-    ? `<video data-ll-num="${x}" poster="${RUTA_LL}num-${x}.jpg" muted loop playsinline preload="none"></video>` : ''}<svg viewBox="0 0 384 512" aria-hidden="true"><path d="${CIFRAS_LL[x]}"/></svg></span>`).join('')}</span>`;
+    ? etiquetaVideo(`data-ll-num="${x}" poster="${RUTA_LL}num-${x}.jpg" preload="none"`) : ''}<svg viewBox="0 0 384 512" aria-hidden="true"><path d="${CIFRAS_LL[x]}"/></svg></span>`).join('')}</span>`;
 }
 // Los tres con más goles del que gana (con empate, de los dos), el primero en el centro. Sin invitados: no tienen carta
 function cartasResultado(j, verde, negro) {
@@ -341,11 +341,13 @@ function traerLl(ruta) {
   }
   return bajadosLl.get(ruta);
 }
+// En pantallas anchas, su propio vídeo: el del móvil, estirado, se veía recortado y borroso
+const sueloLl = llama => `suelo-${window.matchMedia('(min-width: 600px)').matches ? 'ancho-' : ''}${llama}`;
 const videoDe = f => `${RUTA_LL}${f}.mp4`;
 // El fuego de un estado, en su orden, sin ponerlo todavía
 async function cargarFuegoLl(llama) {
   await traerLl(videoDe(`med-${llama}`));
-  if (llama !== 'brasas') await Promise.all([traerLl(videoDe(`suelo-${llama}`)), traerLl(videoDe('titulo'))]);
+  if (llama !== 'brasas') await Promise.all([traerLl(videoDe(sueloLl(llama))), traerLl(videoDe('titulo'))]);
 }
 async function guardadoLl(f) {
   try { return !!await (await caches.open('sl-llamas')).match(new URL(videoDe(f), document.baseURI).href); } catch { return false; }
@@ -398,7 +400,7 @@ async function encenderLl(llama) {
   await prenderLl('llMed', `med-${llama}`, 1);
   if (!sigue()) return;
   if (llama !== 'brasas') {
-    await Promise.all([prenderLl('llSuelo', `suelo-${llama}`, { arde: .7, apaga: .6 }[llama]), prenderLl('llTit', 'titulo', { arde: 1, apaga: .45 }[llama])]);
+    await Promise.all([prenderLl('llSuelo', sueloLl(llama), { arde: .7, apaga: .6 }[llama]), prenderLl('llTit', 'titulo', { arde: 1, apaga: .45 }[llama])]);
     if (!sigue()) return;
   }
   await prenderNumeros();   // el resultado de Inicio, si lo hay
@@ -422,6 +424,7 @@ async function prenderNumeros() {
     const f = `num-${v.dataset.llNum}`;
     await traerLl(videoDe(f));
     if (!v.isConnected || v.dataset.f) return;
+    lienzoDeVideo(v);
     v.muted = true;
     v.dataset.f = f;
     v.src = videoDe(f);
@@ -436,6 +439,7 @@ function prepararInicioLl(panel) {
   numerosALaVista = false;
   const duelo = panel.querySelector('.ll-duelo');
   if (!duelo) return;
+  numerosLl().forEach(lienzoDeVideo);
   ojoNumeros = new IntersectionObserver(([e]) => { numerosALaVista = e.isIntersecting; moverLlamas(); });
   ojoNumeros.observe(duelo);
   prenderNumeros();
@@ -444,8 +448,8 @@ function prepararInicioLl(panel) {
 // El suelo en llamas y las chispas van fijos en la pantalla, no en la página
 function montarFondoLl() {
   if (elLl('llSuelo')) return;
-  document.body.insertAdjacentHTML('beforeend', `<div class="ll-fondo" aria-hidden="true"><video id="llSuelo" muted loop playsinline preload="auto"></video></div><canvas class="ll-brasas" id="llBrasas" aria-hidden="true"></canvas>`);
-  elLl('llSuelo').muted = true;
+  document.body.insertAdjacentHTML('beforeend', `<div class="ll-fondo" aria-hidden="true">${etiquetaVideo('id="llSuelo" preload="auto"')}</div><canvas class="ll-brasas" id="llBrasas" aria-hidden="true"></canvas>`);
+  lienzoDeVideo(elLl('llSuelo')).muted = true;
   elLl('llSuelo').addEventListener('playing', alMoverseLl);
   medirLl();
 }
@@ -456,19 +460,27 @@ function medirLl() {
   fuego.W = innerWidth; fuego.H = innerHeight;
   cv.width = fuego.W * d; cv.height = fuego.H * d;
   fuego.c = cv.getContext('2d');
-  fuego.c.setTransform(d, 0, 0, d, 0, 0);
+  fuego.d = d;
+}
+// Borra las chispas. La escala se pone cada vez: si el móvil recupera el lienzo (al volver a la app, por
+// ejemplo) la pierde, solo se borraba un cuarto de la pantalla y en el resto se quedaban congeladas
+function limpiarBrasas() {
+  const { c, d, W, H } = fuego;
+  if (!c) return;
+  c.setTransform(d, 0, 0, d, 0, 0);
+  c.clearRect(0, 0, W, H);
 }
 
 // La cabecera de Inicio. Si ya está, solo se actualiza: repintarla cortaría los vídeos
 function pintarHeroLlamas(el) {
   if (!elLl('llToca')) {
     el.innerHTML = `
-      <button class="ll-med" id="llToca" type="button" aria-label="Avivar el fuego"><i class="ll-rescoldo"></i><video id="llMed" muted loop playsinline preload="auto"></video><video id="llAviva" muted loop playsinline preload="auto"></video></button>
-      <h1 class="ll-titulo" aria-label="En llamas"><video id="llTit" muted loop playsinline preload="none"></video>${TITULO_LL}</h1>
+      <button class="ll-med" id="llToca" type="button" aria-label="Avivar el fuego"><i class="ll-rescoldo"></i>${etiquetaVideo('id="llMed" preload="auto"')}${etiquetaVideo('id="llAviva" preload="auto"')}</button>
+      <h1 class="ll-titulo" aria-label="En llamas">${etiquetaVideo('id="llTit" preload="none"')}${TITULO_LL}</h1>
       <p class="ll-estado" id="llEstado" aria-live="polite"></p>
       <p class="ll-situ" id="llSitu"></p>
       <div class="instalar-aviso" id="instalarAviso" hidden></div>`;
-    el.querySelectorAll('video').forEach(v => { v.muted = true; });
+    for (const id of ['llMed', 'llAviva', 'llTit']) lienzoDeVideo(elLl(id)).muted = true;
     for (const id of ['llMed', 'llTit']) elLl(id).addEventListener('playing', alMoverseLl);
     montarFondoLl();
     fuego.funde = false;
@@ -526,7 +538,7 @@ function pintarFuego(llama) {
     med.style.opacity = 1;
     suelo.style.opacity = { arde: .7, apaga: .6, brasas: 0 }[llama];
     tit.style.opacity = { arde: 1, apaga: .45, brasas: 0 }[llama];
-    if (llama !== 'brasas') { suelo.poster = `${RUTA_LL}suelo-${llama}.jpg`; tit.poster = `${RUTA_LL}titulo.jpg`; }
+    if (llama !== 'brasas') { suelo.poster = `${RUTA_LL}${sueloLl(llama)}.jpg`; tit.poster = `${RUTA_LL}titulo.jpg`; }
     return;
   }
   // El de avivar del estado anterior ya no vale
@@ -551,7 +563,7 @@ function moverLlamas() {
   numerosLl().forEach(v => mover(v, activa && numerosALaVista));
   if (!activa) elLl('llAviva')?.pause();
   if (activa && !fuego.marco) { fuego.ant = performance.now(); fuego.marco = requestAnimationFrame(pasoLl); }
-  if (!activa && fuego.marco) { cancelAnimationFrame(fuego.marco); fuego.marco = 0; fuego.c?.clearRect(0, 0, fuego.W, fuego.H); }
+  if (!activa && fuego.marco) { cancelAnimationFrame(fuego.marco); fuego.marco = 0; limpiarBrasas(); }
 }
 
 const nuevaLl = y => ({ x: Math.random() * fuego.W, y: y ?? fuego.H + 8, v: 22 + Math.random() * 55, r: .5 + Math.random() * 1.1, f: Math.random() * 7, a: .3 + Math.random() * .55 });
@@ -596,7 +608,7 @@ function pasoLl(t) {
   let vivas = 0;
   for (const p of F.chispas) if (!p.d) vivas++;
   while (vivas < n) { F.chispas.push(nuevaLl(F.calor > .1 ? undefined : Math.random() * H)); vivas++; }
-  c.clearRect(0, 0, W, H);
+  limpiarBrasas();
   c.globalCompositeOperation = 'lighter';
   F.chispas = F.chispas.filter(p => {
     if (p.d) {

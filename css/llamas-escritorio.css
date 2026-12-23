@@ -1,0 +1,67 @@
+/* ═══════════════════════════════════════════════
+   En llamas en ordenador y tableta. Va después de llamas.css. El móvil no cambia, salvo lo primero.
+═══════════════════════════════════════════════ */
+
+/* ── En todos los tamaños ── */
+/* El fuego del suelo se apaga hacia arriba: nunca se le ve un borde */
+.ll-fondo :is(video, canvas) { -webkit-mask-image: linear-gradient(to top, #000 55%, transparent 97%); mask-image: linear-gradient(to top, #000 55%, transparent 97%); }
+/* El fuego del suelo se suma por encima del contenido: detrás, el fondo negro de los otros vídeos (el
+   medallón, los números) lo tapaba con un recuadro. Sumado, el blanco sigue blanco y lo negro deja verlo */
+.ll-fondo { z-index: 2; mix-blend-mode: screen; }
+/* La barra de pestañas de Inicio, transparente hasta que llega arriba del todo: no corta el fuego */
+.tema-llamas .tabs.tabs--suelta { background-color: transparent; border-color: transparent; }
+@supports (animation-timeline: --x) and (timeline-scope: --x) {
+  .tema-llamas .tabs.tabs--con-scroll {
+    animation: tabs-sigue-scroll linear both, ll-barra linear both;
+    animation-timeline: --scroll-inicio, --scroll-inicio;
+    animation-range: 0px var(--hero-alto, 0px);
+  }
+}
+@keyframes ll-barra {
+  0%, 93% { background-color: transparent; border-color: transparent; }
+  to { background-color: #000; border-color: var(--linea); }
+}
+
+/* ── Desde 600 px: el suelo ancho y las cartas en varias columnas ── */
+@media (min-width: 600px) {
+  .ll-fondo :is(video, canvas) { height: auto; aspect-ratio: 1728/320; min-height: 190px; max-height: 40vh; object-position: 50% 100%; }
+  .tema-llamas :is(#panel-resumen, #panel-plantilla) { max-width: 1180px; padding: clamp(26px,4vw,44px) clamp(16px,4vw,40px) 80px; }
+  .ll-cartas { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: clamp(12px,2vw,22px); }
+  .ll-ficha { margin: auto; max-width: 620px; border-top: 0; box-shadow: 0 -3px 0 var(--rojo), 0 30px 90px #000; }
+}
+
+/* ── Desde 900 px: Inicio a dos columnas, con el mismo ancho que las otras temporadas ── */
+@media (min-width: 900px) {
+  .hero-section.hero-section--llamas {
+    display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); grid-template-rows: 1fr auto auto auto 1fr; gap: 0 clamp(20px, 4vw, 64px);
+    max-width: 1180px; padding: 0 clamp(16px,4vw,40px) 10px; text-align: left; overflow: visible;
+  }
+  .ll-med { grid-column: 1; grid-row: 1 / -1; width: min(100%, 460px, 66vh); margin: -10px auto 0; }
+  .ll-titulo { grid-column: 2; grid-row: 2; width: 106%; margin: -14% 0 0 -4.6%; }
+  .ll-estado { grid-column: 2; grid-row: 3; padding: 0; margin-top: 4px; font-size: clamp(18px, 1.7vw, 22px); }
+  .ll-situ { grid-column: 2; grid-row: 4; padding: 4px 0 0; font-size: 15px; }
+  .hero-section--llamas > :is(.instalar-aviso, .pendientes) { grid-column: 1 / -1; }
+
+  .tema-llamas #panel-inicio { max-width: 1180px; padding: 44px clamp(16px,4vw,40px) 40px; }
+  /* El proximo partido: el dia a la izquierda y el resto a la derecha */
+  .ll-toca:not(:has(.ll-duelo)) { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: clamp(20px, 4vw, 64px); }
+  .ll-toca:not(:has(.ll-duelo)) > .ll-dia { grid-row: 1 / -1; font-size: min(12.4vw, 146px) !important; }
+  .ll-toca:not(:has(.ll-duelo)) > :not(.ll-dia) { grid-column: 2; }
+  .ll-toca > .ll-datos { grid-row: 2; margin-top: 0; font-size: clamp(18px, 1.7vw, 22px); }
+  .ll-toca > .ll-cuenta { grid-row: 3; margin-top: 14px; font-size: clamp(44px, 5vw, 64px); }
+  .ll-cuenta small { font-size: 16px; margin: 0 18px 0 6px; }
+  .ll-toca > .ll-ver { grid-row: 4; font-size: 17px; }
+  /* El resultado: el marcador a la izquierda, y quien lo hizo a la derecha */
+  .ll-toca:has(.ll-duelo) { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: clamp(20px, 4vw, 64px); }
+  .ll-toca .ll-duelo { grid-column: 1; grid-row: 1 / 5; margin: 0; align-self: center; }
+  .ll-toca .ll-dato { grid-column: 1; grid-row: 5; font-size: 16px; }
+  .ll-toca .ll-trio { grid-column: 2; grid-row: 2; }
+  .ll-toca .ll-hechos { grid-column: 2; grid-row: 3; }
+  .ll-toca .ll-ver--centro { grid-column: 2; grid-row: 4; }
+  .ll-trio > span { width: 23%; }
+  .ll-video { max-width: 760px; margin-inline: auto; }
+
+  /* Resumen: filas como las de las otras temporadas */
+  .ll-rr { padding: 18px 20px; margin-bottom: 8px; border: 1px solid var(--linea); border-radius: 14px; background: #0b0a0a; }
+  .ll-rr:hover { border-color: #4a1019; }
+}
