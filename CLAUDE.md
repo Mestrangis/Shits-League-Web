@@ -32,11 +32,11 @@ JavaScript sin frameworks ni compilación. Dos partes: la Shits League (la liga 
 
 **Carpetas y archivos**
 - `index.html`, `js/`, `css/`: la app. `js/app.js` arranca y lleva las pestañas; `sheets.js` lee el Excel y habla con el Apps Script; `session.js` y `cuentas.js`, login, cuentas y permisos; `temporadas.js`, las temporadas; `inicio.js`, `mvp.js`, `votacion.js`, `calendar.js`, sus pantallas; `instalar-app.js` y `push.js`, instalar y notificaciones; `agujero-app.js` y `votacion-t2.js`, el agujero y la votación de la Temporada 2; `llamas.js` (y `css/llamas.css`), la etapa En llamas (las temporadas con `tema: 'llamas'`).
-- `admin.html`, `js/admin.js`, `js/admin-partidos.js`, `css/admin.css`: el portal de admin. No carga la app.
+- `admin.html`, `js/admin.js`, `js/admin-partidos.js`, `js/admin-cartas.js` (y `js/carta.js`, el dibujo), `css/admin.css`: el portal de admin. No carga la app.
 - `ajustes.js`: lo que edito a mano. Lo lee `js/lector-ajustes.js`, con valores por defecto: un ajuste nuevo va en los dos.
 - `js/rush-panel.js` (la pestaña) y `js/slr/` (Rush: `rush.js`, `pantallas/`, `partido/`, motores).
 - `apps-script/votos.gs`: votos, MVP, avisos automáticos (`comprobarAvisos`, cada 15 min) y lo que el portal escribe en el Excel.
-- `supabase/`: `migrations/`, `functions/` (`slr-simular` juega las jornadas; `cuentas-foto`) y `seed/` (generadores).
+- `supabase/`: `migrations/`, `functions/` (`slr-simular` juega las jornadas; `cuentas-foto`; `cartas-subir`, las cartas del portal) y `seed/` (generadores).
 - `wrapped-24-26/`: página aparte. `sw.js` y `js/version.js`: instalación y versiones.
 - `tests/slr/`: `*.test.mjs` sin navegador (`node --test "tests/slr/*.test.mjs"`), `api-*.mjs` contra Supabase y `banco/` con navegador (servidor `shits-league` de `.claude/launch.json`, puerto 3000). `gas-falso.mjs` ejecuta el Apps Script con hojas falsas. No cortes un banco a medias: deja restos.
 

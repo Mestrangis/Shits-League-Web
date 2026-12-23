@@ -1,0 +1,20 @@
+[
+  {"id":"puebla","nombre":"PUEBLA","media":"00","pos":"EI","bandera":"es","foto":[421.9,80.3,201.2,335.1]},
+  {"id":"vicu","nombre":"VICU","media":"00","pos":"POR","bandera":"mx","foto":[422.1,57.7,204.2,302.4]},
+  {"id":"enzo","nombre":"ENZO","media":"00","pos":"MCD","bandera":"fr","foto":[421.7,105.5,200.3,248.6]},
+  {"id":"pablin","nombre":"PABLÍN","media":"00","pos":"MC","bandera":"es","foto":[414.3,113.9,220.7,280.7]},
+  {"id":"mateo","nombre":"MATEO","media":"00","pos":"DC","bandera":"republica","foto":[434.6,82.8,189.1,268.2]},
+  {"id":"nacho","nombre":"NACHO","media":"00","pos":"DFC","bandera":"ng","foto":[425,81.4,186,269.3]},
+  {"id":"delamano","nombre":"DE LA MANO","media":"00","pos":"DFC","bandera":"es","foto":[420.4,64.7,200.8,332.8]},
+  {"id":"alberto","nombre":"ALBERTO","media":"00","pos":"MCO","bandera":"es","foto":[437.9,40.9,179.5,318.8]},
+  {"id":"gonzalo","nombre":"GONZALO","media":"00","pos":"MCO","bandera":"es","foto":[422,88.5,200.4,266.6]},
+  {"id":"nico","nombre":"NICO","media":"00","pos":"EI","bandera":"sa","foto":[411,74,230.4,280.1]},
+  {"id":"marcos","nombre":"MARCOS","media":"00","pos":"MC","bandera":"es","foto":[422.6,70.1,200.9,281.2]},
+  {"id":"javi","nombre":"JAVI","media":"00","pos":"ED","bandera":"no","foto":[422.6,37.5,201.3,324.8]},
+  {"id":"fernando","nombre":"FERNANDO","media":"00","pos":"POR","bandera":"es","foto":[356.4,41.1,290.2,309.4]},
+  {"id":"david","nombre":"DAVID","media":"00","pos":"MCO","bandera":"es","foto":[421.6,90.7,205.5,283.4]},
+  {"id":"pelayo","nombre":"PELAYO","media":"00","pos":"MD","bandera":"es","foto":[422.6,71.6,197.9,351.5]},
+  {"id":"junquera","nombre":"JUNQUERA","media":"00","pos":"DC","bandera":"es","foto":[432.2,96.4,190.7,269.4]},
+  {"id":"carlos","nombre":"CARLOS","media":"00","pos":"ED","bandera":"es","foto":[404,89.3,228.3,338.5]},
+  {"id":"luis","nombre":"LUIS","media":"00","pos":"MCD","bandera":"es","foto":[434.9,71.6,184.7,279.2]}
+]

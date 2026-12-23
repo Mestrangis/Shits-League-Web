@@ -5,6 +5,7 @@
    · Temporada: la votación de la Temporada 2 (fases, recuento con nombres, modo prueba), la
      etapa en curso (24/26, En llamas o la temporada nueva), lo que se cambia de En llamas (la
      frase, los días y las pestañas) y crear la hoja de una temporada nueva.
+   · Cartas: las cartas de la etapa con tema (js/admin-cartas.js; el dibujo, js/carta.js).
    · Partidos: fechas propuestas y partidos jugados, en la hoja (js/admin-partidos.js).
    · Usuarios: las cuentas y sus permisos (js/cuentas.js).
    · Notificaciones: enviar una, los próximos avisos automáticos, los últimos enviados, quién
@@ -81,6 +82,7 @@ function pintarPerfilAdmin() { if (seccionActual === 'notificaciones') pintarDia
 // permiso: el de usuarios.permisos que hace falta ('': cualquiera)
 const SECCIONES = [
   { id: 'temporada', titulo: 'Temporada', permiso: 'temporada' },
+  { id: 'cartas', titulo: 'Cartas', permiso: 'temporada' },
   { id: 'partidos', titulo: 'Partidos', permiso: 'partidos' },
   { id: 'usuarios', titulo: 'Usuarios', permiso: 'usuarios' },
   { id: 'notificaciones', titulo: 'Notificaciones', permiso: 'notificaciones' },
@@ -103,6 +105,7 @@ function pintarQuien() {
 function ir(id) {
   const visibles = seccionesVisibles();
   if (!visibles.length) return;
+  if (seccionActual === 'cartas' && !dejarCarta()) return;   // con cambios sin guardar, pregunta
   if (!visibles.some(s => s.id === id)) id = visibles[0].id;
   seccionActual = id;
   try { localStorage.setItem(SECCION_KEY, id); } catch { /* sin persistencia */ }
@@ -550,6 +553,7 @@ const PINTAR = {
       });
     },
   },
+  cartas: SECCION_CARTAS,
   partidos: SECCION_PARTIDOS,
   usuarios: {
     html: () => tarjeta('Cuentas', `${nota('Quién puede entrar en la app. El código no se guarda nunca: solo su huella.')}<div data-admin-usuarios></div>`),
@@ -670,6 +674,7 @@ function initPortal() {
   });
   initCuentas();
   initPartidos();
+  initCartas();
   initPush();
   // Con lo guardado en el móvil, ya; con la lista de Supabase (permisos al día), otra vez
   cuentasDelServidor = false;

@@ -3,7 +3,7 @@
 // Usa el Playwright de tests/slr/banco (npm install allí la primera vez).
 // Todo es de mentira: las hojas, Supabase y el Apps Script (el de verdad, apps-script/votos.gs, corriendo
 // en tests/slr/gas-falso.mjs). No se lee ni se escribe nada real y no sale ninguna notificación.
-// SOLO=portal o SOLO=app para hacer solo una parte.
+// SOLO=portal, SOLO=cartas o SOLO=app para hacer solo una parte. La de Cartas, en Windows (usa su letra).
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -23,6 +23,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const json = (cuerpo, status = 200) => ({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(cuerpo) });
 const FOTO = readFileSync(new URL('../assets/logo-s-green.png', import.meta.url));
 const H2426 = '1EHGrFt2Y3QDCOdSV3fVgWvspzXYcir4SmDxOezdSLRY';
+const CARTAS = JSON.parse(readFileSync(new URL('../assets/jugadores/llamas/capas/cartas.json', import.meta.url), 'utf8'));
 const hechas = [];
 
 // ── Los datos de ejemplo ────────────────────────────────────────────────────
@@ -97,9 +98,11 @@ async function rutas(ctx, { rush = false } = {}) {
   });
   await ctx.route('**/script.google.com/**', r => {
     const pedido = JSON.parse(r.request().postData() || '{}');
+    // Las cartas de En llamas: las del repo
+    if (pedido.action === 'cartasAdmin') return r.fulfill(json({ ok: true, jugadores: CARTAS.map(o => ({ nombre: o.nombre[0] + o.nombre.slice(1).toLowerCase(), rating: '0', pos: o.pos, carta_url: `assets/jugadores/llamas/${o.id}.webp`, carta_datos: '' })) }));
     // Por si acaso: ni notificaciones ni escrituras desde las capturas
     // (guardarPartido sin «guardar» solo revisa: es la vista previa)
-    if (/^(enviarNotificacionAdmin|notificacionPrueba|borrarPartido|proponerFecha|quitarFecha|crearHojaTemporada|votar\w*)$/.test(pedido.action)
+    if (/^(enviarNotificacionAdmin|notificacionPrueba|borrarPartido|proponerFecha|quitarFecha|crearHojaTemporada|guardarCarta|votar\w*)$/.test(pedido.action)
       || (pedido.action === 'guardarPartido' && pedido.guardar)) {
       return r.fulfill(json({ error: 'Captura: no se envía nada' }));
     }
@@ -239,10 +242,27 @@ async function portal(navegador, tema) {
   await ctx.close();
 }
 
+// La sección Cartas, con una carta a medio cambiar (sin guardar)
+async function cartas(navegador, tema) {
+  console.log(`\n== Cartas (1440×900, ${tema})`);
+  const { ctx, page } = await contexto(navegador, { movil: false, previo: { SL_PORTAL_TEMA: tema } });
+  await page.goto(`${RAIZ}admin.html#cartas`, { waitUntil: 'load' });
+  await page.waitForSelector('[data-pc-jugador]', { timeout: 15000 });
+  await page.click('[data-pc-jugador]:has-text("Marcos")');
+  await page.waitForFunction(() => cartas.sel === 'Marcos' && cartas.im.foto && cartas.letra, null, { timeout: 15000 });
+  await page.fill('[name="media"]', '87');
+  await foto(page, `portal-cartas${tema === 'oscuro' ? '-oscuro' : ''}`);
+  await ctx.close();
+}
+
 const navegador = await chromium.launch();
 try {
-  if (process.env.SOLO !== 'portal') await app(navegador);
-  if (process.env.SOLO !== 'app') for (const tema of ['claro', 'oscuro']) await portal(navegador, tema);
+  const toca = parte => !process.env.SOLO || process.env.SOLO === parte;
+  if (toca('app')) await app(navegador);
+  for (const tema of ['claro', 'oscuro']) {
+    if (toca('portal')) await portal(navegador, tema);
+    if (toca('cartas')) await cartas(navegador, tema);
+  }
 } finally {
   await navegador.close();
 }

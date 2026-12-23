@@ -40,6 +40,8 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
       getDisplayValues: () => hojas[nombre].map(f => f.map(String)),
     }),
     getMaxRows: () => 1000,
+    getMaxColumns: () => estado.maxColumnas ?? 26,
+    insertColumnAfter: () => { estado.maxColumnas = (estado.maxColumnas ?? 26) + 1; },
     getLastRow: () => hojas[nombre].length,
     getRange: (f, c) => ({
       setValue: v => {
@@ -98,7 +100,8 @@ export function crearGas(principal, { otra = null, enCurso = null, eventos = [],
   };
   const envios = [];
   const contexto = vm.createContext({
-    SpreadsheetApp: { openById: id => (libros[id] ? libroDe(libros[id].hojas, id) : otra && id === otra.id ? libroDe(otra.hojas, id) : libro), getActiveSpreadsheet: () => null },
+    SpreadsheetApp: { openById: id => (libros[id] ? libroDe(libros[id].hojas, id) : otra && id === otra.id ? libroDe(otra.hojas, id) : libro), getActiveSpreadsheet: () => null,
+      flush: () => { if (estado.fallarHoja) { estado.fallarHoja = false; throw new Error('La hoja no responde'); } } },
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' }, Permission: { VIEW: 'VIEW' },
       getRootFolder: () => ({}),

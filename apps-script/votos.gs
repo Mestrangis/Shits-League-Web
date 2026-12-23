@@ -120,6 +120,8 @@ function doPost(e) {
       if (body.action === 'etapaAdmin') return json(etapaAdmin(body));
       if (body.action === 'guardarConvocatoria') return json(guardarConvocatoria(body));
       if (body.action === 'guardarAjustesEtapa') return json(guardarAjustesEtapa(body));
+      if (body.action === 'cartasAdmin') return json(cartasAdmin(body));
+      if (body.action === 'guardarCarta') return json(guardarCarta(body));
       return json(ejecutarAvisos(Date.now(), true));
     }
     return json({ ok: false, error: 'Acción desconocida' });
@@ -284,7 +286,7 @@ const CALENDARIO_ID = '38a5afd4c120a661ffbf3e4392af235b395891931485fb16ebca3e152
 const SECCION_DE_ACCION = {
   agujeroRecuento: 'temporada', avisarAgujero: 'temporada', crearHojaTemporada: 'temporada',
   partidosAdmin: 'partidos', guardarPartido: 'partidos', borrarPartido: 'partidos', proponerFecha: 'partidos', quitarFecha: 'partidos',
-  guardarConvocatoria: 'partidos', guardarAjustesEtapa: 'temporada',
+  guardarConvocatoria: 'partidos', guardarAjustesEtapa: 'temporada', cartasAdmin: 'temporada', guardarCarta: 'temporada',
   listaDispositivos: 'notificaciones', notificacionPrueba: 'notificaciones', simulacroAvisos: 'notificaciones',
   enviarNotificacionAdmin: 'notificaciones', ultimosAvisos: 'notificaciones',
   estadoSistema: '', etapaAdmin: '',
@@ -599,7 +601,7 @@ function autorizar() {
 const COLUMNAS_JORNADA = ['numero', 'fecha', 'local', 'goles_local', 'visitante', 'goles_visitante', 'jugadores_local', 'capitan_local',
   'jugadores_visitante', 'capitan_visitante', 'goleadores', 'asistentes', 'mensaje', 'video_url', 'amistoso', 'imagen_url'];
 const COLUMNAS_VOTACION = ['id', 'fecha', 'hora', 'lugar', 'imagen_url', 'jugadores_si', 'jugadores_no'];
-const COLUMNAS_NUMERO = ['numero', 'goles_local', 'goles_visitante', 'id'];
+const COLUMNAS_NUMERO = ['numero', 'goles_local', 'goles_visitante', 'id', 'rating'];
 const ULTIMA_VOTACION = 'portal:ultimaVotacion:';   // + temporada: el último id dado (no se reutiliza al quitar una)
 
 // Una pestaña de la temporada en curso, con sus filas (los valores como se ven) y su número de fila
@@ -964,6 +966,63 @@ function guardarAjustesEtapa(body) {
       escribirFila(A.sh, A.head, ya ? ya.fila : ++ultima, ya ? { valor } : { clave, valor, que_es: AJUSTES_ETAPA[clave][1] });
     }
     return { ok: true, mensaje: 'Guardado. Ya se ve en la app.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ── Las cartas de una etapa con tema (sección Cartas del portal) ────────────────────────── */
+// carta_datos: lo necesario para volver a editar la carta (JSON). La crea la primera carta que se guarda
+const COLUMNAS_CARTA = ['nombre', 'rating', 'pos', 'carta_url'];
+const ALMACEN_CARTAS = `${SUPABASE_URL}/storage/v1/object/public/cartas/`;
+const RUTA_CAPAS = /^assets\/jugadores\/[a-z0-9-]+\/capas\/[a-z0-9-]+\.webp$/;
+
+function cartasAdmin(body) {
+  const J = hojaDelPortal(body, 'Jugadores', COLUMNAS_CARTA, true);
+  if (J.error) return { ok: false, error: J.error };
+  return { ok: true, jugadores: J.filas.filter(p => p.nombre)
+    .map(p => ({ nombre: p.nombre, rating: p.rating, pos: p.pos, carta_url: p.carta_url, carta_datos: p.carta_datos || '' })) };
+}
+
+// Los datos de la carta, limpios; null si algo no vale
+function datosDeCarta(d, url) {
+  const nombre = textoLimpio(d?.nombre, 18), media = String(d?.media ?? '').trim(), pos = String(d?.pos ?? '').trim().toUpperCase();
+  const foto = String(d?.foto ?? ''), caja = Array.isArray(d?.caja) ? d.caja.map(Number) : [];
+  if (!nombre || !/^\d{1,2}$/.test(media) || !/^[A-ZÑ]{1,3}$/.test(pos) || !/^[a-z-]{2,12}$/.test(String(d?.bandera ?? ''))) return null;
+  if (!(foto.startsWith(ALMACEN_CARTAS) && /^[\w./-]+$/.test(foto.slice(ALMACEN_CARTAS.length))) && !RUTA_CAPAS.test(foto)) return null;
+  if (caja.length !== 4 || caja.some(n => !isFinite(n) || Math.abs(n) > 5000) || caja[2] <= 0 || caja[3] <= 0) return null;
+  return { nombre, media, pos, bandera: d.bandera, foto, caja: caja.map(n => Math.round(n * 10) / 10), carta: url };
+}
+
+// body: { jugador, antes (la carta_url que se veía), carta_url, datos }. El nombre y el alias no se tocan nunca
+function guardarCarta(body) {
+  const url = String(body.carta_url ?? '');
+  if (!url.startsWith(ALMACEN_CARTAS) || !/^[\w./-]+\.webp$/.test(url.slice(ALMACEN_CARTAS.length))) return { ok: false, error: 'La dirección de la carta no vale' };
+  const datos = datosDeCarta(body.datos, url);
+  if (!datos) return { ok: false, error: 'Los datos de la carta no valen' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const J = hojaDelPortal(body, 'Jugadores', COLUMNAS_CARTA, true);
+    if (J.error) return { ok: false, error: J.error };
+    const suyas = J.filas.filter(p => p.nombre === body.jugador);
+    if (suyas.length !== 1) return { ok: false, error: suyas.length ? 'Ese nombre está repetido en la hoja' : 'Ese jugador ya no está en la hoja. Vuelve a cargar la lista.' };
+    const p = suyas[0];
+    if (p.carta_url !== String(body.antes ?? '')) return { ok: false, error: 'Esa carta ha cambiado en la hoja. Vuelve a cargar la lista.' };
+    if (!J.head.includes('carta_datos')) {
+      const col = J.head.length + 1;
+      if (J.sh.getMaxColumns() < col) J.sh.insertColumnAfter(col - 1);
+      J.sh.getRange(1, col).setValue('carta_datos');
+      J.head.push('carta_datos');
+    }
+    try {
+      escribirFila(J.sh, J.head, p.fila, { rating: Number(datos.media), pos: datos.pos, carta_url: url, carta_datos: JSON.stringify(datos) });
+      SpreadsheetApp.flush();
+    } catch (err) {   // a medias, no: como estaba
+      escribirFila(J.sh, J.head, p.fila, { rating: p.rating, pos: p.pos, carta_url: p.carta_url, carta_datos: p.carta_datos || '' });
+      return { ok: false, error: 'No se ha podido escribir en la hoja' };
+    }
+    return { ok: true, mensaje: 'Carta guardada. Ya sale en la app.' };
   } finally {
     lock.releaseLock();
   }
