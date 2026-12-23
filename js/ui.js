@@ -358,17 +358,20 @@ function renderPlantilla(jugadores) {
     <div class="sh"><span class="sh__title">PLANTILLA</span><span class="sh__line"></span></div>
     <div class="empty">${SIN_EMPEZAR}</div>`;
 
+  const conFuego = temaVisto() && ajustesEtapa().fuego_cartas;
   const cards = jugadores.length
     ? jugadores.map(j => `
+      ${conFuego ? `<div class="ll-carta"><canvas data-ll-fuego="${j.nombre}" width="288" height="384" aria-hidden="true"></canvas>` : ''}
       <div class="card-wrap card-wrap--cargando" data-nombre="${j.nombre}" role="button" tabindex="0" aria-label="Ver ficha de ${j.nombre}">
         ${skeleton}
         ${j.img ? `<img class="card-wrap__img" ${attrsImagen(j.img)} alt="${j.nombre}" loading="lazy" width="300" height="343">` : ''}
-      </div>
+      </div>${conFuego ? '</div>' : ''}
     `).join('')
     : Array.from({ length: SKELETONS_DEFAULT }, () => `
       <div class="card-wrap card-wrap--cargando" aria-hidden="true">${skeleton}</div>
     `).join('');
 
+  // En llamas: cada carta, con su fuego detrás (js/llamas-cartas.js)
   if (temaVisto()) return `<h2 class="ll-h2">Plantilla</h2><div class="ll-cartas">${cards}</div>`;
 
   return `

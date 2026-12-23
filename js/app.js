@@ -497,6 +497,7 @@ function bindPanel(panel, name) {
     });
   }
   if (name === 'plantilla') {
+    if (temaVisto()) montarFuegoCartas(panel);
     panel.querySelectorAll('.card-wrap__img').forEach(img => {
       const wrap = img.closest('.card-wrap');
       // load/error con la imagen ya en caché pueden haber ocurrido antes de llegar aquí

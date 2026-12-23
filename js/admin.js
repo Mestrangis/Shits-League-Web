@@ -255,6 +255,7 @@ async function pintarAjustesEtapa() {
         </fieldset>
         <fieldset class="pa-radios"><legend>Resultado del partido</legend>
           <label><input type="checkbox" name="cartas_resultado"${/^s[ií]$/i.test(a.cartas_resultado) ? ' checked' : ''}> Cartas de los goleadores en Inicio</label>
+          <label><input type="checkbox" name="fuego_cartas"${/^s[ií]$/i.test(a.fuego_cartas) ? ' checked' : ''}> Fuego en las cartas de Plantilla</label>
         </fieldset>
         <button class="pa-boton pa-boton--principal" type="submit">Guardar</button>
       </form>
@@ -273,7 +274,7 @@ async function guardarAjustesDeEtapa(form) {
   s.textContent = 'Guardando…';
   try {
     const r = await scriptEtapa({ action: 'guardarAjustesEtapa', ajustes: { frase: campo('frase').value, dias_arde: campo('dias_arde').value, dias_apaga: campo('dias_apaga').value,
-      ...Object.fromEntries([...VER_ETAPA, ['cuentan_amistosos'], ['cartas_resultado']].map(([k]) => [k, campo(k).checked ? 'si' : 'no'])) } });
+      ...Object.fromEntries([...VER_ETAPA, ['cuentan_amistosos'], ['cartas_resultado'], ['fuego_cartas']].map(([k]) => [k, campo(k).checked ? 'si' : 'no'])) } });
     s.textContent = r.mensaje;
   } catch (e) {
     s.textContent = e.message;

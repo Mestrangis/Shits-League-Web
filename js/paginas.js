@@ -72,6 +72,7 @@ function colocarPaginas() {
     p.style.visibility = visible ? 'visible' : 'hidden';
     if (visible) p.style.transform = `translate3d(${slot * 100}%,0,0)`;
   });
+  moverFuegoCartas();
   const pista = document.getElementById('pista');
   pista.style.transition = '';
   pista.style.transform = 'translate3d(0,0,0)';
@@ -168,6 +169,7 @@ function moverPaginas(anterior, name, { animar = true, desdeX = 0 } = {}) {
     if (n === anterior) p.style.transform = 'translate3d(0,0,0)';
     if (n === name) p.style.transform = `translate3d(${dir * 100}%,0,0)`;
   });
+  moverFuegoCartas();   // la Plantilla ya se ve entrando
   pista.style.transition = 'none';
   pista.style.transform = `translate3d(${desdeX}px,0,0)`;
   void getComputedStyle(pista).transform;   // el punto de partida, antes de animar

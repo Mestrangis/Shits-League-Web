@@ -14,7 +14,7 @@
 ═══════════════════════════════════════════════ */
 
 /* ── Lo que se ajusta desde el portal ────────────────────────────────────── */
-const AJUSTES_ETAPA_DEFECTO = { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true, cartas_resultado: true };
+const AJUSTES_ETAPA_DEFECTO = { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true, cartas_resultado: true, fuego_cartas: true };
 
 // filas: las de la pestaña Ajustes, [{ clave, valor }]. Lo que falta o no vale, lo de por defecto
 function leerAjustesEtapa(filas) {
@@ -23,7 +23,7 @@ function leerAjustesEtapa(filas) {
   if (escrito.frase) a.frase = escrito.frase;
   for (const k of ['dias_arde', 'dias_apaga']) { const n = Number(escrito[k]); if (escrito[k] && Number.isInteger(n) && n > 0) a[k] = n; }
   if (a.dias_apaga < a.dias_arde) a.dias_apaga = a.dias_arde;
-  for (const k of Object.keys(a)) if (/^(ver|cuentan|cartas)_/.test(k) && escrito[k]) a[k] = /^(s[ií]|true|verdadero|1|x)$/i.test(escrito[k]);
+  for (const k of Object.keys(a)) if (/^(ver|cuentan|cartas|fuego)_/.test(k) && escrito[k]) a[k] = /^(s[ií]|true|verdadero|1|x)$/i.test(escrito[k]);
   return a;
 }
 const ajustesEtapa = () => leerAjustesEtapa(STATE.ajustesEtapa);

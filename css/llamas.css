@@ -174,3 +174,11 @@ body:not(.llamas-activas) :is(.ll-fondo, .ll-brasas) { visibility: hidden; }
   .ll-fondo :is(video, canvas), .ll-titulo :is(video, canvas), #llMed { transition: none; }
   .ll-rescoldo { animation: none; }
 }
+
+/* ── Plantilla: el fuego de cada carta, detrás de ella (js/llamas-cartas.js) ── */
+.ll-cartas:has(.ll-carta) { gap: 44px 26px; margin-top: 62px; }
+.ll-carta { position: relative; }
+.ll-carta canvas { position: absolute; z-index: 0; left: -28.26%; bottom: -6.7%; width: 156.52%; aspect-ratio: 288/384; mix-blend-mode: screen; pointer-events: none; }
+.ll-carta:nth-child(even) canvas { transform: scaleX(-1); }
+.ll-carta .card-wrap { z-index: 1; }
+.ll-cartas-video { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none; }

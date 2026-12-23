@@ -16,7 +16,7 @@ function cargar({ enCurso = '00-01', season = enCurso } = {}) {
     window: { matchMedia: () => ({ matches: false }), addEventListener() {} }, navigator: {},
     location: { hash: '' }, history: { replaceState() {} },
   });
-  for (const f of ['ajustes.js', 'js/lector-ajustes.js', 'js/cuentas.js', 'js/temporadas.js', 'js/ui.js', 'js/sheets.js', 'js/session.js', 'js/votacion.js', 'js/mvp.js', 'js/inicio.js', 'js/paginas.js', 'js/lienzo-video.js', 'js/llamas.js', 'js/app.js']) vm.runInContext(raiz(f), ctx);
+  for (const f of ['ajustes.js', 'js/lector-ajustes.js', 'js/cuentas.js', 'js/temporadas.js', 'js/ui.js', 'js/sheets.js', 'js/session.js', 'js/votacion.js', 'js/mvp.js', 'js/inicio.js', 'js/paginas.js', 'js/lienzo-video.js', 'js/llamas.js', 'js/llamas-cartas.js', 'js/app.js']) vm.runInContext(raiz(f), ctx);
   vm.runInContext(`STATE.season = '${season}'; var rushAccesoGuardado = () => null;`, ctx);
   return { ev: c => vm.runInContext(c, ctx), poner(d) { ctx.__d = d; vm.runInContext('Object.assign(STATE, __d)', ctx); } };
 }
@@ -47,7 +47,7 @@ test('el estado y su línea, según los días hasta el partido más cercano, jug
 test('ajustes de la etapa: lo escrito en la hoja, y lo que falta o no vale, por defecto', () => {
   const a = cargar();
   const leer = filas => a.ev(`JSON.stringify(leerAjustesEtapa(${JSON.stringify(filas)}))`);
-  assert.deepEqual(JSON.parse(leer([])), { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true, cartas_resultado: true });
+  assert.deepEqual(JSON.parse(leer([])), { frase: '', dias_arde: 10, dias_apaga: 30, ver_clasificacion: false, ver_goleadores: false, ver_asistentes: false, ver_mvp: false, cuentan_amistosos: true, cartas_resultado: true, fuego_cartas: true });
   const r = JSON.parse(leer([{ clave: 'Frase ', valor: ' Hola ' }, { clave: 'dias_arde', valor: 'x' }, { clave: 'dias_apaga', valor: '20' }, { clave: 'ver_mvp', valor: 'Sí' }, { clave: 'ver_goleadores', valor: 'no' }]));
   assert.deepEqual(['no', 'si', ''].map(valor => JSON.parse(leer([{ clave: 'cuentan_amistosos', valor }])).cuentan_amistosos), [false, true, true]);
   assert.deepEqual([r.frase, r.dias_arde, r.dias_apaga, r.ver_mvp, r.ver_goleadores], ['Hola', 10, 20, true, false]);
@@ -294,4 +294,15 @@ test('el número se pide después del medallón, el suelo y el título, y antes 
   await a.acaba('num-5.mp4');
   assert.equal(a.ev('N.num.src'), 'video/llamas/num-5.mp4');
   assert.equal(a.pedidas.at(-1), 'aviva.mp4');
+});
+
+test('el fuego de las cartas: más a quien más y más reciente viene, nunca todas a tope', () => {
+  const a = cargar();
+  const niveles = (n, p) => JSON.parse(a.ev(`JSON.stringify(nivelesFuego(${JSON.stringify(n)}, ${JSON.stringify(p)}, '${HOY}', x => x))`));
+  const n = ['a', 'b', 'c', 'd', 'e'], p = (fecha, ...jugadores) => ({ fecha, jugadores });
+  assert.deepEqual(niveles(n, []), { a: 0, b: 0, c: 0, d: 0, e: 0 });
+  assert.deepEqual(niveles(n, [p('2026-12-20', ...n)]), { a: 2, b: 2, c: 2, d: 2, e: 2 });
+  assert.deepEqual(niveles(n, [p('2026-12-20', 'a', 'b', 'c', 'nadie'), p('2026-11-20', 'a', 'b'), p('2026-06-01', 'd'), p('2026-12-27', 'e')]), { a: 3, b: 3, c: 2, d: 1, e: 0 });
+  const r = niveles(n, [p('2026-12-20', 'a'), p('2026-10-01', 'b')]);
+  assert.ok(r.a > r.b && r.b > r.c);
 });

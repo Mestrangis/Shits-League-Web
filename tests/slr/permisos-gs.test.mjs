@@ -251,7 +251,7 @@ test('ajustes de la etapa: con el permiso de Temporada, solo los que existen y c
   assert.equal(guardar({ frase: '', dias_arde: '12', ver_mvp: 'si' }).ok, true);
   const a = etapa(g, 'etapaAdmin', 'codigo-marcos').ajustes;
   assert.deepEqual([a.frase, a.dias_arde, a.dias_apaga, a.ver_mvp, a.ver_goleadores], ['', '12', '30', 'si', 'no']);
-  assert.equal(hojas.Ajustes.length, 10, 'en su fila, sin repetir');
+  assert.equal(hojas.Ajustes.length, 11, 'en su fila, sin repetir');
   // Una hoja de antes de este ajuste: sin la fila es «si», y al guardar se crea
   hojas.Ajustes.splice(-2);
   const cuentan = () => etapa(g, 'etapaAdmin', 'codigo-marcos').ajustes.cuentan_amistosos;
