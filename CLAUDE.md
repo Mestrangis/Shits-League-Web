@@ -45,7 +45,7 @@ JavaScript sin frameworks ni compilación. Dos partes: la Shits League (la liga 
 - Supabase: cuentas, huellas y permisos (`usuarios`, `codigos`), temporada en curso y fase del agujero (`ajustes`), y todo Rush.
 - `ajustes.js`: temporadas (id, hoja, puntuación), textos, vídeos, documentos e interruptores. El Apps Script también lee de aquí las temporadas.
 - Propiedades del Apps Script: votos de la Temporada 2 (`agv:`), avisos enviados (`av:`) y su registro.
-- Cloudinary: fotos de cartas y partidos. Google Calendar: próximos partidos. OneSignal: envío de notificaciones.
+- Cloudinary: fotos de cartas y partidos. Google Calendar: próximos partidos (su id está en `ajustes.js` y también en `CALENDARIO_ID` de `votos.gs`: si cambia, en los dos). OneSignal: envío de notificaciones.
 
 **Cómo se publica** (todo con un push a `main`)
 - Web: `static.yml` genera `version.json` con `herramientas/precarga.mjs` (no está en el repo) y publica en GitHub Pages. Los móviles se actualizan solos comparando huellas; no hace falta subir `CACHE_NAME`. Una página aparte nueva va también en `PAGINAS_APARTE` de `sw.js` y en `precarga.mjs`.
