@@ -92,7 +92,7 @@ test('En llamas: sus vídeos y sus cartas, aparte (no se instalan con la app)', 
   for (const r of rutas) assert.ok(!V.llamas[r], r);
   assert.ok(V.app['js/llamas.js'] && V.app['js/llamas-transicion.js'] && V.app['css/llamas.css'], 'el código sí va con la app');
   // Las 18 cartas del Apps Script existen
-  const cartas = [...leer('apps-script/votos.gs').match(/const CARTAS_LLAMAS = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): '/g)].map(m => m[1]);
+  const cartas = [...leer('apps-script/votos.gs').match(/const CARTAS_LLAMAS = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): \['/g)].map(m => m[1]);
   assert.equal(cartas.length, 18);
   for (const c of cartas) assert.ok(V.llamas[`assets/jugadores/llamas/${c}.webp`], c);
 });

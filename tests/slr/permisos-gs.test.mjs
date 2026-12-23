@@ -188,7 +188,7 @@ test('crear la hoja de En llamas: los mismos jugadores con su carta, los que fal
   const [cab, ...filas] = hojas.Jugadores;
   const js = filas.map(f => Object.fromEntries(cab.map((c, i) => [c, f[i]])));
   assert.equal(js.length, 18);
-  assert.deepEqual(js[1], { nombre: 'De la Mano 🏆', rating: '0', pos: '', bandera: '', carta_url: 'assets/jugadores/llamas/delamano.webp', alias: 'Jorge' });
+  assert.deepEqual(js[1], { nombre: 'De la Mano 🏆', rating: '0', pos: 'DFC', bandera: '', carta_url: 'assets/jugadores/llamas/delamano.webp', alias: 'Jorge' });
   assert.equal(js[2].nombre + js[2].carta_url, 'Markisassets/jugadores/llamas/marcos.webp', 'por su alias, sin cambiarle el nombre');
   assert.ok(js.some(p => p.nombre === 'Vicu' && p.alias === ''), 'Vicu, sin emparejar con nadie');
   assert.equal(new Set(js.map(p => p.carta_url)).size, 18, 'una carta cada uno');
