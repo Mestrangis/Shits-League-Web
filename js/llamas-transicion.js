@@ -20,7 +20,7 @@ const COLAPSO = 2100, SILENCIO = 520, REVELAR = 420, FIN = 2900;
 export function prepararTransicion({ video, sonido, traer }) {
   // Con ratón, pintado en un lienzo (js/lienzo-video.js): sin el botón que pone Opera sobre los vídeos
   const bum = typeof conLienzo === 'function' && conLienzo() ? lienzoDeVideo(document.createElement('canvas')) : document.createElement('video');
-  bum.className = 'lt-bum'; bum.muted = true; bum.playsInline = true; bum.preload = 'auto';
+  bum.className = 'lt-bum'; bum.muted = true; bum.loop = false; bum.playsInline = true; bum.preload = 'auto';
   let puesto = false;
   const p = { bum, ctx: null, pista: null, carga: Promise.resolve(), lista: null,
     poner() { if (!puesto) { puesto = true; bum.src = video; } },
