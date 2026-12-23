@@ -265,7 +265,7 @@ try {
       const { ctx, page, vieja, errores, deslizar, foto } = await abrir(navegador, ancho, { enCurso: '26-27', ...op });
       check(await temporada(page) === '26-27', `después (${quien}): por defecto la 26/27`);
       check((await nav(page)).startsWith('rush,inicio,'), 'con Rush', await nav(page));
-      check(await selector(page) === '26-27,24-26,23-24', 'las tres en el selector');
+      check(await selector(page) === '26-27,00-01,24-26,23-24', 'todas en el selector');
       await deslizar(ancho * 0.6, 300);
       check(await activa(page) === 'rush' && !await page.$('#slr'), 'se desliza a la portada, sin entrar en el juego');
 
@@ -319,7 +319,7 @@ try {
       await page.waitForFunction(() => STATE.season === '26-27');
       await listo(page);
       check((await nav(page)).startsWith('rush,inicio,'), 'pistoletazo: al volver a la app, ya en la 26/27 y con Rush', await nav(page));
-      check(await selector(page) === '26-27,24-26,23-24', 'y ya la ve aunque no sea beta');
+      check(await selector(page) === '26-27,00-01,24-26,23-24', 'y ya la ve aunque no sea beta');
       red.enCurso = '24-26';
       await volver();
       await page.waitForFunction(() => STATE.season === '24-26');

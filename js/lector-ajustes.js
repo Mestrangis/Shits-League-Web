@@ -17,7 +17,7 @@ const AJUSTES_POR_DEFECTO = {
   },
   temporadas: [
     { id: '26-27', nombre: '???', jornadas: null, hoja: '1UW3JRsjC8DHPsMwz9LjyRrqPo2SVTBUtiLkpL8LqCIg', rush: true, puntuacion: null },
-    { id: '00-01', nombre: 'En llamas', jornadas: null, hoja: '', tema: 'llamas', puntuacion: null },
+    { id: '00-01', nombre: 'En llamas', jornadas: null, hoja: '1k2-hp-RIiYTy-3g5cti7l_YZENmnRmIvJPmBfsbqxk0', tema: 'llamas', puntuacion: null },
     { id: '24-26', nombre: 'Temporada 24/26', jornadas: 16, hoja: '1EHGrFt2Y3QDCOdSV3fVgWvspzXYcir4SmDxOezdSLRY',
       puntuacion: { victoria: 3, empate: 1, derrota: 0, capitanVictoria: 7, capitanEmpate: 4, capitanDerrota: 2 } },
     { id: '23-24', nombre: 'Temporada 23/24', imagenes: [

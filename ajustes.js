@@ -57,7 +57,7 @@ var AJUSTES = {
       puntuacion: null,
     },
     // En llamas: la etapa de partidos sueltos entre la 24/26 y la siguiente temporada
-    { id: '00-01', nombre: 'En llamas', jornadas: null, hoja: '', tema: 'llamas', puntuacion: null },
+    { id: '00-01', nombre: 'En llamas', jornadas: null, hoja: '1k2-hp-RIiYTy-3g5cti7l_YZENmnRmIvJPmBfsbqxk0', tema: 'llamas', puntuacion: null },
     { id: '24-26', nombre: 'Temporada 24/26', jornadas: 16, hoja: '1EHGrFt2Y3QDCOdSV3fVgWvspzXYcir4SmDxOezdSLRY',
       // Puntuación de la 24/26
       puntuacion: {
