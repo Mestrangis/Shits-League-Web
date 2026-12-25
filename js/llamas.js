@@ -319,11 +319,15 @@ function abrirFichaPartido(j) {
 /* ── El fuego ────────────────────────────────────────────────────────────── */
 const RUTA_LL = 'video/llamas/';
 // Lo más que se llega a ver al avivar es el estado siguiente; el máximo, solo si ya arde
-const SIGUE_LL = { brasas: 'med-apaga', apaga: 'med-arde', arde: 'aviva' };
+// En móvil y iPad de pie, el medallón y el fuego del título van en un solo vídeo (movil-…): un vídeo
+// menos y nada que mezclar en cada fotograma. En dos columnas van separados
+const enColumnasLl = () => window.matchMedia('(min-width: 900px)').matches;
+const medLl = llama => `${enColumnasLl() ? 'med' : 'movil'}-${llama}`;
+const sigueLl = llama => ({ brasas: medLl('apaga'), apaga: medLl('arde'), arde: enColumnasLl() ? 'aviva' : 'movil-aviva' }[llama]);
 const ALTOPE_LL = { arde: 'Más no puede arder.', apaga: 'Se anima, pero hace falta un partido.', brasas: 'No prende. Hay que jugar.' };
 const TITULO_LL = '<svg viewBox="0 0 640 384" aria-hidden="true"><path fill="#f4f1ec" d="M28 354.9V233.4H76.6V256.9H52.7V280.5H75.6V303.4H52.7V331.2H78.2V354.9ZM87.4 354.9V233.4H112.4L123.6 291.6V233.4H147.1V354.9H123.3L111.2 294.1V354.9ZM193.5 354.9V233.4H217.8V334.2H242.8V354.9ZM250.9 354.9V233.4H275.2V334.2H300.2V354.9ZM305.1 354.9 316.8 233.4H358L369.5 354.9H346.5L344.8 335.3H330.2L328.7 354.9ZM331.9 315.9H343L337.6 254.1H336.5ZM378.2 354.9V233.4H415.2L425.5 307.5L435.6 233.4H473V354.9H450.7V267.4L436.8 354.9H415L400.2 267.4V354.9ZM481.7 354.9 493.4 233.4H534.6L546.1 354.9H523.1L521.4 335.3H506.8L505.3 354.9ZM508.5 315.9H519.6L514.2 254.1H513.1ZM583.7 356Q567.1 356 559.7 347.7Q552.4 339.4 552.4 321.3V309.5H576.4V324.7Q576.4 328.9 577.7 331.2Q578.9 333.6 582.1 333.6Q585.4 333.6 586.7 331.7Q588 329.8 588 325.3Q588 319.8 586.9 316Q585.8 312.2 583 308.8Q580.3 305.4 575.5 300.8L564.6 290.5Q552.4 279 552.4 264.1Q552.4 248.6 559.6 240.4Q566.8 232.3 580.4 232.3Q597.2 232.3 604.2 241.2Q611.2 250.1 611.2 268.3H586.5V259.9Q586.5 257.4 585 256Q583.6 254.7 581.2 254.7Q578.3 254.7 577 256.3Q575.6 257.9 575.6 260.5Q575.6 263 577 266Q578.4 268.9 582.5 272.8L596.5 286.3Q600.7 290.3 604.2 294.7Q607.7 299.2 609.9 305.1Q612 311 612 319.5Q612 336.6 605.7 346.3Q599.4 356 583.7 356Z"/></svg>';
 
-const fuego = { llama: null, forzada: false, calor: 0, ve: 0, golpe: 0, avisado: false, chispas: [], marco: 0, ant: 0, aLaVista: true, tapado: false, ojo: null, funde: false, W: 0, H: 0, c: null };
+const fuego = { llama: null, forzada: false, calor: 0, ve: 0, golpe: 0, avisado: false, chispas: [], marco: 0, ant: 0, suma: 0, cuenta: 0, lentos: 0, ligero: false, aLaVista: true, tapado: false, ojo: null, funde: false, W: 0, H: 0, c: null };
 const elLl = id => document.getElementById(id);
 const quietoLl = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tocarVideo = v => { v?.play().catch(() => { /* bloqueado: siguen las brasas y arranca al primer toque */ }); };
@@ -346,8 +350,8 @@ const sueloLl = llama => `suelo-${window.matchMedia('(min-width: 600px)').matche
 const videoDe = f => `${RUTA_LL}${f}.mp4`;
 // El fuego de un estado, en su orden, sin ponerlo todavía
 async function cargarFuegoLl(llama) {
-  await traerLl(videoDe(`med-${llama}`));
-  if (llama !== 'brasas') await Promise.all([traerLl(videoDe(sueloLl(llama))), traerLl(videoDe('titulo'))]);
+  await traerLl(videoDe(medLl(llama)));
+  if (llama !== 'brasas') await Promise.all([sueloLl(llama), ...(enColumnasLl() ? ['titulo'] : [])].map(f => traerLl(videoDe(f))));
 }
 async function guardadoLl(f) {
   try { return !!await (await caches.open('sl-llamas')).match(new URL(videoDe(f), document.baseURI).href); } catch { return false; }
@@ -397,21 +401,31 @@ function alMoverseLl(e) {
 }
 async function encenderLl(llama) {
   const sigue = () => fuego.llama === llama;
-  await prenderLl('llMed', `med-${llama}`, 1);
+  await prenderLl('llMed', medLl(llama), 1);
   if (!sigue()) return;
   if (llama !== 'brasas') {
-    await Promise.all([prenderLl('llSuelo', sueloLl(llama), { arde: .7, apaga: .6 }[llama]), prenderLl('llTit', 'titulo', { arde: 1, apaga: .45 }[llama])]);
+    await Promise.all([prenderLl('llSuelo', sueloLl(llama), { arde: .7, apaga: .6 }[llama]), ...(enColumnasLl() ? [prenderLl('llTit', 'titulo', { arde: 1, apaga: .45 }[llama])] : [])]);
     if (!sigue()) return;
   }
   await prenderNumeros();   // el resultado de Inicio, si lo hay
   if (!sigue()) return;
   // El de avivar no se ve hasta que se toca: su opacidad la lleva pasoLl
-  await traerLl(videoDe(SIGUE_LL[llama]));
+  await traerLl(videoDe(sigueLl(llama)));
   const aviva = elLl('llAviva');
   if (!sigue() || !aviva) return;
-  if (aviva.dataset.f !== SIGUE_LL[llama]) { aviva.dataset.f = SIGUE_LL[llama]; aviva.src = videoDe(SIGUE_LL[llama]); }
+  if (aviva.dataset.f !== sigueLl(llama)) { aviva.dataset.f = sigueLl(llama); aviva.src = videoDe(sigueLl(llama)); }
   if (fuego.calor > 0 && llamasActivas()) tocarVideo(aviva);
-  if (fuego.forzada) traerLl(videoDe(`med-${estadoVisto().llama}`));   // el de verdad, para después de la llamarada
+  if (fuego.forzada) await traerLl(videoDe(medLl(estadoVisto().llama)));   // el de verdad, para después de la llamarada
+  guardarElResto();
+}
+
+// Con lo que se ve ya en marcha, los otros estados, de uno en uno: así, cuando cambie, el fuego ya está
+// en el móvil aunque no haya cobertura. Con el ahorro de datos, no
+async function guardarElResto() {
+  if (navigator.connection?.saveData) return;
+  for (const f of ['arde', 'apaga', 'brasas'].flatMap(l => [medLl(l), ...(l === 'brasas' ? [] : [sueloLl(l)])]).concat(sigueLl('arde'))) {
+    if (!await guardadoLl(f)) await traerLl(videoDe(f));
+  }
 }
 
 // Los números del que gana (el panel de Inicio): después del medallón, el suelo y el título. Se llama
@@ -456,7 +470,7 @@ function montarFondoLl() {
 function medirLl() {
   const cv = elLl('llBrasas');
   if (!cv) return;
-  const d = Math.min(2, window.devicePixelRatio || 1);
+  const d = Math.min(fuego.ligero ? 1 : 1.5, window.devicePixelRatio || 1);   // son puntos difusos: más no se nota
   fuego.W = innerWidth; fuego.H = innerHeight;
   cv.width = fuego.W * d; cv.height = fuego.H * d;
   fuego.c = cv.getContext('2d');
@@ -484,7 +498,7 @@ function pintarHeroLlamas(el) {
     for (const id of ['llMed', 'llTit']) elLl(id).addEventListener('playing', alMoverseLl);
     montarFondoLl();
     fuego.funde = false;
-    if (!quietoLl()) esperarMedallon('med-arde');   // antes de saber el estado
+    if (!quietoLl()) esperarMedallon(medLl('arde'));   // antes de saber el estado
     fuego.llama = null;
     fuego.aLaVista = true;
     fuego.ojo?.disconnect();
@@ -532,9 +546,9 @@ function pintarFuego(llama) {
   Object.assign(fuego, { llama, calor: 0, ve: 0, avisado: false });
   aviva.style.opacity = 0;
   aviva.pause();
-  aviva.style.mixBlendMode = llama === 'arde' ? 'screen' : 'normal';
+  aviva.style.mixBlendMode = llama === 'arde' && enColumnasLl() ? 'screen' : 'normal';
   if (quietoLl()) {   // sin movimiento: solo las imágenes fijas
-    med.poster = `${RUTA_LL}med-${llama}.jpg`;
+    med.poster = `${RUTA_LL}${medLl(llama)}.jpg`;
     med.style.opacity = 1;
     suelo.style.opacity = { arde: .7, apaga: .6, brasas: 0 }[llama];
     tit.style.opacity = { arde: 1, apaga: .45, brasas: 0 }[llama];
@@ -542,9 +556,9 @@ function pintarFuego(llama) {
     return;
   }
   // El de avivar del estado anterior ya no vale
-  if (aviva.dataset.f && aviva.dataset.f !== SIGUE_LL[llama]) { aviva.removeAttribute('src'); delete aviva.dataset.f; aviva.load(); }
+  if (aviva.dataset.f && aviva.dataset.f !== sigueLl(llama)) { aviva.removeAttribute('src'); delete aviva.dataset.f; aviva.load(); }
   if (llama === 'brasas') for (const v of [suelo, tit]) { delete v.dataset.quiere; v.dataset.op = 0; v.style.transition = ''; v.style.opacity = 0; }
-  if (!med.dataset.f) esperarMedallon(`med-${llama}`);
+  if (!med.dataset.f) esperarMedallon(medLl(llama));
   encenderLl(llama);
 }
 
@@ -554,11 +568,12 @@ const llamasActivas = () => !!temaVisto() && !!elLl('llToca') && STATE.activeTab
 function moverLlamas() {
   const activa = llamasActivas();
   document.body.classList.toggle('llamas-activas', activa);
+  document.body.classList.toggle('ll-suma', activa && numerosALaVista && !fuego.ligero);
   if (quietoLl()) return;
   const mover = (cual, si) => { const v = typeof cual === 'string' ? elLl(cual) : cual; if (!v?.dataset.f) return; if (si) { if (v.paused) tocarVideo(v); } else v.pause(); };
   const conTitulo = fuego.llama !== 'brasas';
   mover('llMed', activa && fuego.aLaVista);
-  mover('llTit', activa && fuego.aLaVista && conTitulo);
+  mover('llTit', activa && fuego.aLaVista && conTitulo && enColumnasLl());
   mover('llSuelo', activa && conTitulo);
   numerosLl().forEach(v => mover(v, activa && numerosALaVista));
   if (!activa) elLl('llAviva')?.pause();
@@ -582,11 +597,31 @@ function avivarLl(e) {
   if (F.calor >= .8 && !F.avisado) { F.avisado = true; ponerEstadoLl(ALTOPE_LL[F.llama]); }
 }
 
+// ¿Va a tirones? Dos segundos seguidos por debajo de unos 22 fotogramas: modo ligero hasta cerrar la app
+// (sin mezclas, menos chispas). El ahorro de batería de algunos móviles deja 30, y con eso va bien
+const LENTO_LL_MS = 45;
+function medirRitmoLl(ms) {
+  const F = fuego;
+  if (F.ligero || ms > 400 || !elLl('llMed')?.dataset.va) { F.suma = F.cuenta = 0; return; }
+  F.suma += ms; F.cuenta++;
+  if (F.suma < 1000) return;
+  F.lentos = F.suma / F.cuenta > LENTO_LL_MS ? F.lentos + 1 : 0;
+  F.suma = F.cuenta = 0;
+  if (F.lentos < 2) return;
+  F.ligero = true;
+  document.body.classList.add('ll-ligero');
+  medirLl();
+  moverLlamas();
+}
+
 function pasoLl(t) {
-  const F = fuego, { c, W, H } = F;
+  const F = fuego;
+  if (F.marco && t - F.ant < 12) { F.marco = requestAnimationFrame(pasoLl); return; }   // a 90 o 120 Hz, uno sí y otro no
+  medirRitmoLl(t - F.ant);
+  const { c, W, H } = F;
   const toca = elLl('llToca'), med = elLl('llMed'), aviva = elLl('llAviva');
   if (!toca) { F.marco = 0; return; }
-  const dt = Math.max(0, Math.min(.05, (t - F.ant) / 1000));
+  const dt = Math.max(0, Math.min(.1, (t - F.ant) / 1000));
   F.ant = t;
   if (F.calor > 0 || F.ve > 0 || F.golpe > .01) {
     F.calor = Math.max(0, F.calor - dt * (.1 + .2 * F.calor));
@@ -596,7 +631,9 @@ function pasoLl(t) {
     aviva.style.opacity = Math.min(1, F.ve * 7).toFixed(3);
     aviva.style.setProperty('--m', (-12 + F.ve * 112).toFixed(1) + '%');
     toca.style.transform = `scale(${(1 + F.golpe * .022).toFixed(4)})`;
-    if (med.dataset.f) med.playbackRate = 1 + F.calor * .35;
+    // A saltos: cambiarla en cada fotograma hace tartamudear el vídeo en el móvil
+    const ritmo = 1 + Math.round(F.calor * 3) * .12;
+    if (med.dataset.f && Math.abs(med.playbackRate - ritmo) > .01) med.playbackRate = ritmo;
     if (F.ve === 0) {
       aviva.pause();
       F.avisado = false;
@@ -604,7 +641,7 @@ function pasoLl(t) {
       actualizarLlamas();
     }
   }
-  const n = { arde: 26, apaga: 14, brasas: 7 }[F.llama] + (F.calor * 30 | 0);
+  const n = { arde: 26, apaga: 14, brasas: 7 }[F.llama] * (F.ligero ? .5 : 1) + (F.calor * (F.ligero ? 10 : 30) | 0);
   let vivas = 0;
   for (const p of F.chispas) if (!p.d) vivas++;
   while (vivas < n) { F.chispas.push(nuevaLl(F.calor > .1 ? undefined : Math.random() * H)); vivas++; }
@@ -806,6 +843,8 @@ function initLlamas() {
     }
   });
   window.addEventListener('resize', medirLl);
+  // Al girar el iPad cambian los vídeos: de una columna a dos, o al revés
+  window.matchMedia('(min-width: 900px)').addEventListener?.('change', () => { if (fuego.llama && elLl('llToca')) pintarFuego(fuego.llama); });
   // Una notificación a algo concreto mientras la entrada espera el toque: se quita, sin contar como vista
   window.addEventListener('hashchange', () => {
     if (!hashConcreto(location.hash)) return;

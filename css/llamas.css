@@ -26,6 +26,8 @@ body:not(.llamas-activas) :is(.ll-fondo, .ll-brasas) { visibility: hidden; }
 .ll-med:focus-visible, .ll-toca:focus-visible { outline: 2px solid var(--blanco); outline-offset: 3px; }
 .ll-med :is(video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #llMed { opacity: 0; transition: opacity .5s; }
+/* Sin columnas, el vídeo lleva también el fuego del título (movil-….mp4, 640 × 928) */
+@media (max-width: 899.98px) { .ll-med :is(video, canvas) { height: 111.54%; } #llTit { display: none !important; } .ll-titulo { aspect-ratio: 640/384; } .ll-estado, .ll-situ { position: relative; } }
 /* Mientras no está el vídeo: las brasas fijas, con un latido. Al prender, debajo y quietas */
 .ll-rescoldo { position: absolute; inset: 0; display: none; background: url(../video/llamas/med-brasas.jpg) center/cover; animation: ll-latido 2.8s ease-in-out infinite; }
 .es-rescoldo .ll-rescoldo { display: block; }

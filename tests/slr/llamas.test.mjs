@@ -108,18 +108,20 @@ const VIDEOS_LL = `(() => {
   document.getElementById = i => N[i] ?? null; moverLlamas = () => {}; })()`;
 
 test('el fuego se pide por orden: medallón, suelo y título, y al final el de avivar', async () => {
-  for (const [llama, orden] of [['arde', ['med-arde.mp4', 'suelo-arde.mp4', 'titulo.mp4', 'aviva.mp4']], ['apaga', ['med-apaga.mp4', 'suelo-apaga.mp4', 'titulo.mp4', 'med-arde.mp4']], ['brasas', ['med-brasas.mp4', 'med-apaga.mp4']]]) {
+  for (const [llama, orden, ancho] of [['arde', ['med-arde.mp4', 'suelo-ancho-arde.mp4', 'titulo.mp4', 'aviva.mp4'], true], ['apaga', ['med-apaga.mp4', 'suelo-ancho-apaga.mp4', 'titulo.mp4', 'med-arde.mp4'], true], ['brasas', ['med-brasas.mp4', 'med-apaga.mp4'], true],
+    // En el móvil, el fuego del título va en el vídeo del medallón
+    ['arde', ['movil-arde.mp4', 'suelo-arde.mp4', 'movil-aviva.mp4']], ['apaga', ['movil-apaga.mp4', 'suelo-apaga.mp4', 'movil-arde.mp4']], ['brasas', ['movil-brasas.mp4', 'movil-apaga.mp4']]]) {
     const a = conDescargas();
+    if (ancho) a.ev(`window.matchMedia = q => ({ matches: q.includes('min-width') })`);
     a.ev(VIDEOS_LL); a.ev(`pintarFuego('${llama}')`);
     assert.deepEqual(a.pedidas, orden.slice(0, 1), 'solo el medallón');
     assert.equal(a.ev('N.llMed.src'), undefined, 'no se pone hasta que ha bajado');
     await a.acaba(orden[0], llama !== 'apaga');   // aunque falle, sigue
     assert.equal(a.ev('N.llMed.src'), `video/llamas/${orden[0]}`);
     if (llama !== 'brasas') {
-      assert.deepEqual(a.pedidas, orden.slice(0, 3));
-      await a.acaba(orden[1]);
-      assert.equal(a.pedidas.length, 3, 'el de avivar espera a los dos');
-      await a.acaba(orden[2]);
+      const antes = orden.length - 1;
+      assert.deepEqual(a.pedidas, orden.slice(0, antes));
+      for (const n of orden.slice(1, antes)) { assert.equal(a.pedidas.length, antes, 'el de avivar espera a los demás'); await a.acaba(n); }
     }
     assert.deepEqual(a.pedidas, orden);
     await a.acaba(orden.at(-1));
@@ -135,9 +137,9 @@ test('la primera entrada: se puede tocar con todo bajado o, si falta algo, a los
     a.ev('cargaEntrada')({ lista: new Promise(r => { bum = r; }) }).then(() => { lista = true; });
     const pasa = () => new Promise(r => setImmediate(r));
     assert.equal(relojes[0][1], 10000);
-    await a.acaba('med-arde.mp4'); await a.acaba('suelo-arde.mp4'); bum(); await pasa();
-    assert.equal(lista, false, 'falta el título');
-    if (tarde) relojes[0][0](); else await a.acaba('titulo.mp4');
+    await a.acaba('movil-arde.mp4'); bum(); await pasa();
+    assert.equal(lista, false, 'falta el suelo');
+    if (tarde) relojes[0][0](); else await a.acaba('suelo-arde.mp4');
     await pasa();
     assert.equal(lista, true);
   }
@@ -289,11 +291,11 @@ test('el número se pide después del medallón, el suelo y el título, y antes 
   const a = conDescargas();
   a.ev(VIDEOS_LL);
   a.ev(`N.num = { dataset: { llNum: '5' }, isConnected: true }; document.querySelectorAll = () => [N.num]; pintarFuego('arde')`);
-  for (const n of ['med-arde.mp4', 'suelo-arde.mp4', 'titulo.mp4']) { assert.ok(!a.pedidas.includes('num-5.mp4')); await a.acaba(n); }
+  for (const n of ['movil-arde.mp4', 'suelo-arde.mp4']) { assert.ok(!a.pedidas.includes('num-5.mp4')); await a.acaba(n); }
   assert.equal(a.pedidas.at(-1), 'num-5.mp4');
   await a.acaba('num-5.mp4');
   assert.equal(a.ev('N.num.src'), 'video/llamas/num-5.mp4');
-  assert.equal(a.pedidas.at(-1), 'aviva.mp4');
+  assert.equal(a.pedidas.at(-1), 'movil-aviva.mp4');
 });
 
 test('el fuego de las cartas: más a quien más y más reciente viene, nunca todas a tope', () => {

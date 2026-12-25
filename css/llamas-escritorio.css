@@ -5,9 +5,10 @@
 /* ── En todos los tamaños ── */
 /* El fuego del suelo se apaga hacia arriba: nunca se le ve un borde */
 .ll-fondo :is(video, canvas) { -webkit-mask-image: linear-gradient(to top, #000 55%, transparent 97%); mask-image: linear-gradient(to top, #000 55%, transparent 97%); }
-/* El fuego del suelo se suma por encima del contenido: detrás, el fondo negro de los otros vídeos (el
+/* Con el resultado a la vista (y siempre en ordenador), el fuego del suelo se suma por encima del contenido: detrás, el fondo negro de los otros vídeos (el
    medallón, los números) lo tapaba con un recuadro. Sumado, el blanco sigue blanco y lo negro deja verlo */
-.ll-fondo { z-index: 2; mix-blend-mode: screen; }
+.ll-suma .ll-fondo { z-index: 2; mix-blend-mode: screen; }
+@media (min-width: 900px) { body:not(.ll-ligero) .ll-fondo { z-index: 2; mix-blend-mode: screen; } }
 /* La barra de pestañas de Inicio, transparente hasta que llega arriba del todo: no corta el fuego */
 .tema-llamas .tabs.tabs--suelta { background-color: transparent; border-color: transparent; }
 @supports (animation-timeline: --x) and (timeline-scope: --x) {
